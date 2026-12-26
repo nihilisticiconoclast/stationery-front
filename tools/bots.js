@@ -1,0 +1,77 @@
+// Plays hundreds of games without a screen, to see how hard the current numbers in sim.js are
+// and whether choosing well beats not choosing. Needs Node, nothing else:
+//   node tools/bots.js 200                        every player, 200 games each
+//   node tools/bots.js 200 greedy,chooser         just these two
+//   node tools/bots.js 200 chooser chooser        and how that player's squad grows wave by wave
+const Sim = require('../sim.js');
+const N = +(process.argv[2] || 200), DT = 1 / 40, CAP = 60 * 12;
+
+const threat = (s, lane, near) => s.foes.reduce((a, f) => a + (!f.dead && Sim.laneOf(f.x) === lane && f.z > near ? f.bite : 0), 0);
+const nearest = (s, lane) => s.foes.reduce((a, f) => (!f.dead && Sim.laneOf(f.x) === lane && f.z < 1 ? Math.max(a, f.z) : a), -99);
+const dodge = s => (s.boss && s.boss.mode === 'aim' && s.boss.t > 0.3) || s.bolts.some(b => b.z < 2) ? 1 - s.boss?.lane : null;
+
+const bots = {
+  statue: () => () => 0,
+  random: () => { let l = 0, t = 0; return s => { if (s.t > t) { t = s.t + 1 + Math.random() * 3; l = Math.random() < 0.5 ? 0 : 1; } return Sim.laneX(l); }; },
+  greedy: () => s => {            // only ever wants the loot
+    const p = s.parcels.filter(p => !p.open && p.z < -1).sort((a, b) => b.z - a.z)[0];
+    const g = s.gates.filter(g => !g.used).sort((a, b) => b.val - a.val)[0];
+    if (p) return p.x; if (g) return g.x;
+    return Sim.laneX(threat(s, 1, -50) > threat(s, 0, -50) ? 1 : 0);
+  },
+  hunter: () => s => {            // only ever wants the enemy
+    const a = nearest(s, 0), b = nearest(s, 1);
+    if (a < -90 && b < -90) return s.x;
+    return Sim.laneX(b > a ? 1 : 0);
+  },
+  chooser: (react = 0.18) => {    // loot when there's time, enemy when there isn't; dodges the stapler
+    let lane = 1, t = 0;
+    return s => {
+      if (s.t < t) return Sim.laneX(lane);
+      const now = lane, d = dodge(s);
+      if (d !== null && s.boss) lane = d;
+      else {
+        const F = Math.max(1, Sim.firepower(s));
+        const hp = l => s.foes.reduce((a, f) => a + (!f.dead && Sim.laneOf(f.x) === l && f.z > -46 && f.z < 1 ? f.hp : 0), 0);
+        const eta = l => { const z = nearest(s, l); return z < -90 ? 99 : -z / 7.4; };
+        const slack = [0, 1].map(l => eta(l) - hp(l) / F * 0.8);          // seconds to spare before that lane bites
+        const p = s.parcels.filter(p => !p.open && p.z < -2 && p.z > -50 && p.hp / F < (-p.z - 1) / 5).sort((a, b) => a.hp - b.hp)[0];
+        const gs = s.gates.filter(g => !g.used && g.z > -48);
+        const worst = slack[0] < slack[1] ? 0 : 1;
+        if (gs.length) { const best = gs.sort((a, b) => (b.kind === 'add' ? b.val : 50) - (a.kind === 'add' ? a.val : 50))[0]; lane = best.lane; }
+        else if (slack[worst] < 1.2 && hp(worst) > 0) lane = worst;
+        else if (p) lane = p.lane;
+        else if (hp(0) + hp(1) > 0) lane = worst;
+        else if (s.boss) lane = Sim.laneOf(s.boss.x);
+      }
+      if (lane !== now) t = s.t + react + Math.random() * react;
+      return Sim.laneX(lane);
+    };
+  },
+  slowChooser: () => bots.chooser(0.6),
+  human: () => {                  // the chooser, but late, and wrong one time in six
+    const c = bots.chooser(0.45); let wrong = 0, last = 0;
+    return s => { let x = c(s); if (Math.sign(x) !== last) { last = Math.sign(x); wrong = Math.random() < 0.17 ? s.t + 1.6 : 0; } return s.t < wrong ? -x : x; };
+  },
+};
+
+module.exports = { bots };
+if (require.main === module) {
+const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)];
+const out = {};
+for (const name of (process.argv[3] || Object.keys(bots).join()).split(',')) {
+  const d = [], w = [], t = [], by = {}, traj = {};
+  for (let i = 0; i < N; i++) {
+    const s = Sim.create(1000 + i), bot = bots[name](); let last = 0;
+    while (!s.over && s.t < CAP) { s.tx = bot(s); Sim.step(s, DT); if (s.wave !== last) { last = s.wave; (traj[last] ||= []).push([s.men.length, Sim.firepower(s), s.rapid, s.rounds, s.bazooka]); } }
+    d.push(s.dist); w.push(s.wave); t.push(s.t); by[s.endedBy || 'time'] = (by[s.endedBy || 'time'] || 0) + 1;
+  }
+  console.log(name.padEnd(12), 'wave p10/50/90', [.1, .5, .9].map(p => q(w, p)).join('/').padEnd(10), 'secs', [.1, .5, .9].map(p => Math.round(q(t, p))).join('/').padEnd(12), 'cm', Math.round(q(d, .5)), JSON.stringify(by));
+  out[name] = traj;
+}
+if (process.argv[4]) {
+  const tr = out[process.argv[4]];
+  console.log('wave  alive  men  power  expected  rapid rounds baz');
+  for (const w in tr) console.log(String(w).padStart(3), String(tr[w].length).padStart(6), ...[0, 1].map(k => q(tr[w].map(r => r[k]), .5).toFixed(0).padStart(6)), Sim.TUNE.power(+w).toFixed(0).padStart(7), ...[2, 3, 4].map(k => (tr[w].reduce((a, r) => a + r[k], 0) / tr[w].length).toFixed(1).padStart(6)));
+}
+}

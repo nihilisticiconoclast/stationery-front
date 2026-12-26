@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stationery Front</title>
+<meta name="description" content="The lane shooter from the mobile adverts, minus the adverts. March a squad of toy soldiers up two rulers and choose what they shoot: push pins, parcels, sticky notes and a very cross stapler.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Stationery Front">
+<meta property="og:description" content="Toy soldiers v. the desk drawer. The lane shooter from the mobile adverts, minus the adverts.">
+<meta property="og:url" content="https://nihilisticiconoclast.github.io/stationery-front/">
+<meta property="og:image" content="https://nihilisticiconoclast.github.io/stationery-front/preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b9dccb">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stationery"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Courier+Prime:wght@400;700&family=Permanent+Marker&family=Saira+Stencil+One&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sometype+Mono:wght@700&display=swap">
+<style>
+/* Everything written on screen is made of stationery: label-maker tape for the game talking to you,
+   sticky notes for things you press, a manila folder for the report at the end. One look, day or night. */
+:root{color-scheme:light;--haze:#b9dccb;--mat:#4d9180;--manila:#f1d9a0;--manila-dark:#dcbb74;--paper:#fbf6e6;--ink:#33241a;--soft:#6d5238;--red:#cf2f22;--army:#3f8330;--note:#ffe066;
+--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);
+--tape:"Sometype Mono","Menlo",monospace;--marker:"Permanent Marker","Comic Sans MS",cursive;--type:"Courier Prime","Courier New",monospace}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--haze)}
+body{font:16px/1.4 var(--type);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.tape{display:inline-block;font:700 15px/1 var(--tape);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:#fffdf6;padding:7px 7px 6px 9px;border-radius:2px;background:linear-gradient(#46464b,#202024 12%,#19191c 82%,#303035);text-shadow:0 0 3px rgba(255,255,255,.6),0 1px 1px rgba(0,0,0,.7);box-shadow:0 2px 4px rgba(24,48,38,.35)}
+.tape.red,.tape.foe{background:linear-gradient(#e9695b,#cb3022 12%,#c12a1c 82%,#d94a3c)}
+.tape.recruits{background:linear-gradient(#6fb35c,#418a31 12%,#3b7f2c 82%,#54993f)}
+.tape.rapid{background:linear-gradient(#f5a35a,#d96c12 12%,#cf640c 82%,#e58433)}
+.tape.rounds{background:linear-gradient(#6d7a83,#3f4a52 12%,#37424a 82%,#56636b)}
+.tape.bazooka{background:linear-gradient(#ad7bc2,#7e4495 12%,#773e8e 82%,#935ba9)}
+.tape.eraser{background:linear-gradient(#f28ba0,#d24d68 12%,#c9455f 82%,#df6a82)}
+</style>
+</head>
+<body data-mode="menu">
+
+<canvas id="view" aria-label="The game: toy soldiers marching up two rulers towards an army of stationery"></canvas>
+
+<style>
+#tags div{position:fixed;left:0;top:0;will-change:transform;pointer-events:none;font-size:13px;padding:5px 5px 4px 7px;letter-spacing:.08em}
+#tags .count{font-size:17px;padding:5px 6px 4px 8px}
+body:not([data-mode=play]) #tags,body:not([data-mode=play]) #kit,body:not([data-mode=play]) #hud,body:not([data-mode=play]) #hint{display:none}
+body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
+#hud{position:fixed;inset:0 0 auto;padding:calc(12px + var(--t)) max(12px,var(--r)) 0 max(12px,var(--l));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
+#dist{font-size:17px;margin-top:7px;text-transform:none}
+#boss{flex:1;display:flex;flex-direction:column;gap:5px;max-width:420px;margin:7px auto 0}
+#boss div{height:12px;border-radius:2px;background:rgba(51,36,26,.3);overflow:hidden}
+#boss i{display:block;height:100%;width:100%;background:var(--red)}
+#btns{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+.brass{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#4b3107;background:radial-gradient(circle at 34% 28%,#fff0b8 0 6%,#f6cf63 26%,#e0a42b 62%,#b67c17 100%);box-shadow:0 0 0 2px rgba(122,80,10,.35) inset,0 3px 6px rgba(24,48,38,.35)}
+.brass:active{transform:translateY(1px) scale(.97)}
+.brass svg{width:22px;height:22px;fill:currentColor}
+#mute .off,#mute[aria-pressed=true] .on{display:none}#mute[aria-pressed=true] .off{display:inline}
+#kit{position:fixed;left:max(12px,var(--l));bottom:calc(14px + var(--b));display:flex;flex-direction:column-reverse;gap:7px;pointer-events:none}
+.badge{position:relative;width:42px;height:42px;border-radius:50%;border:3px solid var(--paper);display:grid;place-items:center;box-shadow:0 2px 5px rgba(24,48,38,.35);background:#3f4a52}
+.badge.rapid{background:#e0751a}.badge.bazooka{background:#8b4fa3}.badge.eraser{background:#de5a74}
+.badge canvas{width:25px;height:25px}
+.badge b{position:absolute;right:-9px;bottom:-5px;min-width:21px;padding:2px 4px 1px;border-radius:10px;background:var(--paper);font:700 14px/1.2 var(--type);text-align:center}
+.badge.up{animation:up .4s}@keyframes up{40%{transform:scale(1.35)}}
+#toast{position:fixed;left:0;right:0;top:calc(max(74px,13%) + var(--t));display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
+#toast .tape{font-size:18px;padding:8px 9px 7px 12px;animation:stick 1.3s both}
+#toast .tape:nth-child(odd){rotate:-2deg}#toast .tape:nth-child(even){rotate:1.6deg}
+@keyframes stick{0%{transform:scale(1.7);opacity:0}9%{transform:scale(.96);opacity:1}15%,76%{transform:none;opacity:1}100%{transform:translateY(-22px);opacity:0}}
+#hint{position:fixed;left:50%;bottom:calc(16px + var(--b));translate:-50% 0;width:min(330px,calc(100vw - 130px));padding:10px 14px;background:var(--paper);font-size:15px;line-height:1.3;text-align:center;box-shadow:0 3px 8px rgba(24,48,38,.3);rotate:-.6deg;pointer-events:none}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 80px 20px rgba(214,36,24,.62)}
+</style>
+<div id="tags"></div>
+<div id="hurt"></div>
+<div id="hud">
+  <span class="tape" id="dist">0.00 m</span>
+  <div id="boss" hidden><span><span class="tape red">Stapler</span></span><div><i id="boss-fill"></i></div></div>
+  <div id="btns">
+    <button class="brass" id="mute" aria-pressed="false" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button class="brass" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  </div>
+</div>
+<div id="kit"></div>
+<div id="toast" aria-live="polite"></div>
+<div id="hint" hidden></div>
+
+<style>
+section{position:fixed;inset:0;display:none}
+body[data-mode=menu] #start{display:flex}body[data-mode=over] #over{display:grid}body[data-mode=paused] #paused{display:grid}
+#start{flex-direction:column;align-items:center;justify-content:space-between;padding:calc(clamp(18px,5.5vh,56px) + var(--t)) 20px calc(clamp(20px,4.5vh,44px) + var(--b))}
+#start{background:linear-gradient(rgba(185,220,203,.55),rgba(185,220,203,0) 34%)}
+h1{display:flex;flex-direction:column;align-items:center;font-weight:400;gap:6px}
+h1 .tape{font-size:clamp(31px,9.2vw,58px);padding:.34em .26em .28em .42em;letter-spacing:.14em;border-radius:3px}
+h1 .tape:first-child{rotate:-2.2deg}h1 .tape:last-child{rotate:1.4deg;margin-left:1.6em}
+.slip{background:var(--paper);padding:8px 14px;font-size:16px;line-height:1.3;box-shadow:0 2px 6px rgba(24,48,38,.28);text-align:center}
+h1 + .slip{margin-top:14px;rotate:-.7deg}
+#start>div{display:flex;flex-direction:column;align-items:center}
+.sticky{position:relative;width:176px;height:128px;background:linear-gradient(170deg,#f5d44e,#ffe572 22%,#ffe066 70%,#fbd84f);font:44px/1 var(--marker);color:#3a2408;rotate:-3deg;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 14px 16px -8px rgba(24,48,38,.45);border-bottom-right-radius:46px 10px;transition:transform .12s}
+.sticky:hover{transform:translateY(-3px) rotate(1deg)}.sticky:active{transform:translateY(2px) scale(.98)}
+.how{margin-top:16px}#start-best{margin-top:8px;font-weight:700;color:var(--ink)}#start-best:empty{display:none}.link{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
+.mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
+#loading{position:fixed;left:0;right:0;bottom:22%;text-align:center;font-size:17px;padding:0 24px}.ready #loading{display:none}body:not(.ready) .sticky,body:not(.ready) .how{visibility:hidden}
+@media(min-aspect-ratio:1/1){#start{flex-direction:row;align-items:flex-end;padding-inline:max(clamp(24px,5vw,80px),var(--l)) max(clamp(24px,5vw,80px),var(--r))}#start>div:first-child{align-self:flex-start;align-items:flex-start}h1{align-items:flex-start}h1 .tape{font-size:clamp(30px,5.2vw,74px)}}
+</style>
+<section id="start">
+  <div>
+    <h1><span class="tape">Stationery</span><span class="tape red">Front</span></h1>
+    <p class="slip">Toy soldiers v. the desk drawer</p>
+  </div>
+  <div>
+    <button class="sticky" id="go">March</button>
+    <p class="slip how"><span class="touch">Drag to steer.</span><span class="mouse">Steer with the mouse or arrow keys.</span> They shoot.</p>
+    <p id="start-best"></p>
+    <button class="link share">Share this game</button>
+  </div>
+</section>
+<p id="loading">Tipping out the toy box&hellip;</p>
+
+<style>
+#over,#paused{place-items:center;padding:calc(16px + var(--t)) max(16px,var(--r)) calc(16px + var(--b)) max(16px,var(--l));background:rgba(77,145,128,.42);overflow:auto}
+.folder{width:min(640px,100%);position:relative;margin-top:34px;padding:20px clamp(16px,4vw,30px) 26px;background:linear-gradient(#f6e2b1,var(--manila) 30%,#ecd093);border-radius:0 8px 8px 8px;box-shadow:0 1px 0 #fff6da inset,0 18px 40px -10px rgba(24,48,38,.6);animation:file .38s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes file{from{transform:translateY(60px) rotate(2deg);opacity:0}}
+.folder::before{content:attr(data-tab);position:absolute;left:0;top:-31px;height:32px;padding:7px 20px 0 16px;background:#f6e2b1;border-radius:8px 14px 0 0;font:700 15px/1.2 var(--type);color:var(--soft)}
+.tab{position:absolute;right:0;top:-43px;height:44px;padding:12px 18px 0;border-radius:14px 8px 0 0;background:#f6e2b1;font:700 15px/1.2 var(--type)}
+.folder h2{font:700 clamp(21px,5.6vw,28px)/1.15 var(--type)}
+#end-dist{font:clamp(60px,17vw,92px)/1 "Saira Stencil One",Impact,sans-serif;margin:8px 0 2px}
+#end-best{font-size:16px;color:var(--soft);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 10px;font-size:16px}.stats b{font-size:19px}
+#chart{height:132px;margin:0 -4px}#chart svg{display:block;overflow:visible}
+#chart text{font:700 13px var(--type);fill:var(--ink)}#chart .nums text{text-anchor:middle;font:700 14px "Barlow Condensed",sans-serif}
+#chart .peak,#chart .worst{text-anchor:middle;paint-order:stroke;stroke:#f1d9a0;stroke-width:4px;stroke-linejoin:round}#chart .worst{fill:#b3231a}
+#chart .area{fill:#5d9f49;opacity:.55}#chart .line{fill:none;stroke:#2f6b22;stroke-width:2.4;stroke-linejoin:round}
+#chart .rule{fill:#e9c78a}#chart .ticks path{stroke:var(--ink);stroke-width:1;opacity:.75}
+#chart .boss path{stroke:var(--red);stroke-width:1.6;stroke-dasharray:4 3}#chart .boss text{fill:var(--red);text-anchor:middle}
+#chart .loot circle{fill:var(--note);stroke:var(--ink);stroke-width:1.4}
+.key{font-size:14px;color:var(--soft);margin-top:6px}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--note);border:1.5px solid var(--ink);margin-right:5px}
+.folder .sticky{display:block;margin:16px auto 0;width:158px;height:100px;font-size:36px}
+#over{touch-action:pan-y}#paused p{font-size:18px;padding:18px 26px}#paused .sticky{margin:18px auto 0;display:block}#restart{display:block;margin:26px auto 0;min-height:44px}
+@media(min-aspect-ratio:1/1){.folder .sticky{position:absolute;right:30px;top:26px;margin:0}}
+@media(max-height:640px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}.folder .sticky{height:80px;font-size:30px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#toast .tape{animation:none}}
+</style>
+<section id="over">
+  <div class="folder" data-tab="After-action report">
+    <button class="tab share">Share</button>
+    <h2 id="end-title">Overrun</h2>
+    <p id="end-dist">0.00 m</p>
+    <p id="end-best"></p>
+    <p class="stats"><span><b id="end-kills">0</b> enemies dealt with</span><span><b id="end-open">0</b> parcels opened</span><span><b id="end-peak">0</b> soldiers at your peak</span></p>
+    <div id="chart"></div>
+    <p class="key"><i></i>an upgrade or recruits. Height is the size of your squad.</p>
+    <button class="sticky" id="again">Again</button>
+  </div>
+</section>
+<section id="paused"><div><p class="slip">Everyone hold still.</p><button class="sticky" id="resume">March</button><button class="slip" id="restart">Start again from 0 m</button></div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.159.0/build/three.min.js"><\/script>')</script>
+<script src="sim.js"></script>
+<script src="toys.js"></script>
+<script src="scene.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
