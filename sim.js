@@ -9,7 +9,8 @@
 
   const TUNE = {
     startMen: 5,
-    maxMen: 70,
+    maxMen: 70,          // most that fit on the ruler. After that, recruits promote people instead:
+    maxRank: 4,          // green, bronze, silver, gold. Each rank is one more life and one more gun
     march: 5,            // cm of ruler per second
     steer: 17,           // the squad's top sideways speed
     fireRate: 2.4,       // shots per soldier per second
@@ -17,19 +18,36 @@
     range: -49,          // how far ahead a shot carries
     spawn: -72,          // where things appear, lost in the haze
 
-    // Each wave is priced in seconds of firepower. "power" is the firepower a decent player
-    // should have by wave w; hordes and parcels then ask for a share of what that could shoot
-    // in the time available. When the two shares pass 1 you cannot have both, so you must choose.
-    power: w => 11.4 * Math.pow(w, 0.89) * Math.pow(1.075, Math.max(0, w - 12)),
-    follow: 0.47,        // how far the price bends towards the firepower you really have (0 = not at all)
-    hordeShare: w => (0.31 + 0.055 * w) * Math.min(1, 0.5 + 0.13 * w),
+    // Each wave is priced against a squad's firepower. "power" is what a typical squad has by wave w.
+    // A weaker squad than that gets a fight its own size, so a bad minute can be recovered from. A stronger one
+    // stays ahead, because prices only follow it part of the way ("follow"). "pressure" is the share of all your
+    // shooting that the enemies alone would take. It starts gently and never stops climbing, so a long run wears
+    // you down rather than running into a wall. Parcels want a share too, so past the first few waves
+    // there isn't time to shoot everything, and you have to choose.
+    power: w => 13 * Math.pow(w, 1.15),
+    follow: 0.4,         // 0 = ignore how much stronger you are, 1 = upgrades never make it easier
+    floor: 0.1,          // nobody's fight is priced below this share of the typical one
+    pressure: w => (0.46 + 0.08 * w + 0.004 * Math.max(0, w - 16) ** 2) * Math.min(1, 0.45 + 0.12 * w),
+    crowd: 0.5,          // at most 8 pins plus this many per soldier, so one leak can't finish a healthy squad
+    setback: 0.65, relief: 0.5,   // fall below this share of your recent size and the next wave is this much lighter
     parcelShare: w => Math.min(0.68, 0.20 + 0.016 * w),
-    pickShare: 0.52,                    // the same, when two parcels come at once and you should only manage one
+    pickShare: 0.52,                    // the same, when two parcels come close together
     recruits: w => 4.2 + 0.55 * w,       // soldiers in a parcel
     gateMax: w => 6 + 1.1 * w,          // most a sticky note can be shot up to
     gatePer: 0.445,                     // seconds of fire per +1 on a sticky note
-    bossSecs: b => 6 + 3 * b,           // seconds of fire to break the stapler
+    bossSecs: b => Math.min(15, 6 + 3 * b),   // seconds of fire to break the stapler
+    bossVolleys: b => 7 + b,            // after this many it runs out of staples and leaves
+    bossPins: b => Math.min(1.25, 0.15 + 0.26 * b),   // seconds of fire needed for the pins sent with each volley
+    staples: 0.14,                      // share of the squad lost by standing in the red ink
+    shove: 2.6,                         // how far around a casualty the crowd gets knocked back
     gap: w => Math.max(33, 43 - 0.5 * w),   // cm between waves
+
+    // Hard is fine, impossible isn't. These keep it fair, and tools/fair.js checks that they do.
+    clear: 25,           // nothing new is sent until the last parcel or note is this close
+    bargain: 0.5,        // a parcel's price wanders this far either way, so some are worth it and some aren't
+    parcelMax: 4,        // a parcel never needs more than this many seconds of the fire you really have
+    stagger: 14,         // two parcels always come one behind the other, so there is a way past
+    solidNotes: false,   // shots go through sticky notes, so nothing can hide behind them
     bossEvery: 6,
 
     rapid: 0.20, rapidMax: 9,   // each "rapid fire" adds this much to the rate
@@ -68,7 +86,7 @@
       seed: (seed == null ? Math.random() * 2 ** 32 : seed) | 0,
       t: 0, dist: 0, x: 0, tx: 0, vx: 0, id: 1,
       men: [], shots: [], foes: [], parcels: [], gates: [], rockets: [], bolts: [],
-      boss: null, bosses: 0, wave: 0, nextWave: 0, lastKind: '',
+      boss: null, bosses: 0, wave: 0, nextWave: 0, lastKind: '', past: [0, 0],
       rapid: 0, rounds: 0, bazooka: 0, eraser: 0, eraserMax: 0, rocketCool: 1,
       kills: 0, lost: 0, opened: 0, peak: 0, over: false, overT: 0, endedBy: '',
       log: [], marks: [], logT: 0, ev: [],
@@ -81,8 +99,9 @@
   // ------------------------------------------------------------------ helpers
   const rate = s => TUNE.fireRate * (1 + TUNE.rapid * s.rapid);
   const damage = s => 1 + TUNE.rounds * s.rounds;
-  const firepower = s => s.men.length * rate(s) * damage(s);
-  const price = (s, w) => { const p = TUNE.power(w); return Math.pow(p, 1 - TUNE.follow) * Math.pow(Math.max(firepower(s), p * 0.2), TUNE.follow); };
+  const strength = s => { let n = 0; for (const m of s.men) n += m.rank; return n; };   // a bronze soldier counts as two
+  const firepower = s => strength(s) * rate(s) * damage(s);
+  const price = (s, w) => { const p = TUNE.power(w), f = Math.max(firepower(s), p * TUNE.floor); return f < p ? f : p * Math.pow(f / p, TUNE.follow); };
   const laneX = lane => (lane ? LANE : -LANE);
   const laneOf = x => (x > 0 ? 1 : 0);
 
@@ -91,31 +110,45 @@
     const i = s.men.length, slot = SLOTS[i], x = from ? from.x + (roll(s) - 0.5) * 2.4 : s.x + slot.x, z = from ? from.z + (roll(s) - 0.5) * 1.6 : slot.z;
     s.men.push({
       id: s.id++, x, z, fx: x, fz: z, air: from ? 1 : 0, wait: from ? roll(s) * 0.18 : 0,
-      cool: roll(s) / rate(s), step: roll(s) * 6.28, kick: 0,
+      cool: roll(s) / rate(s), step: roll(s) * 6.28, kick: 0, rank: 1, glow: 0,
     });
-    if (s.men.length > s.peak) s.peak = s.men.length;
     return true;
   }
 
   function loseMan(s, i, by) {
     const m = s.men[i];
+    s.lost++;
+    if (m.rank > 1) { m.rank--; m.glow = 1; s.ev.push({ k: 'chip', x: m.x, z: m.z }); return; }   // loses a rank, not his life
     s.ev.push({ k: 'manDown', x: m.x, z: m.z, id: m.id });
     s.men[i] = s.men[s.men.length - 1];   // the last man runs up to fill the gap
     s.men.pop();
-    s.lost++;
     if (!s.men.length) { s.over = true; s.endedBy = by; s.ev.push({ k: 'over', by }); }
+  }
+
+  function promote(s) {            // the lowest-ranked man nearest the front
+    let best = null;
+    for (const m of s.men) if (m.rank < TUNE.maxRank && (!best || m.rank < best.rank)) best = m;
+    if (!best) return false;
+    best.rank++; best.glow = 1; s.ev.push({ k: 'promote', x: best.x, z: best.z, rank: best.rank });
+    return true;
   }
 
   function recruit(s, n, from) {
     let got = 0;
-    for (let i = 0; i < n; i++) if (addMan(s, from)) got++;
+    for (let i = 0; i < n; i++) if (addMan(s, from) || promote(s)) got++;
+    s.peak = Math.max(s.peak, strength(s));
     return got;
+  }
+
+  // Every casualty knocks the crowd back a step, so a leak is a scramble and not a wipe-out.
+  function shove(s, f) {
+    for (const g of s.foes) if (!g.dead && g.type !== 'clip' && Math.hypot(g.x - f.x, g.z - f.z) < TUNE.shove) g.back = 1;
   }
 
   // ------------------------------------------------------------------ waves
   function foe(s, type, x, z, hp) {
     const f = FOES[type];
-    s.foes.push({ id: s.id++, type, x, z, hp, max: hp, r: f.r, speed: f.speed * (0.92 + roll(s) * 0.16), bite: f.bite, step: roll(s) * 6.28, flash: 0, drop: z > -50 ? 1 + (-20 - z) * 0.03 : 0, dead: false });
+    s.foes.push({ id: s.id++, type, x, z, hp, max: hp, r: f.r, speed: f.speed * (0.92 + roll(s) * 0.16), bite: f.bite, step: roll(s) * 6.28, flash: 0, back: 0, chew: 0, drop: z > -50 ? 1 + (-20 - z) * 0.03 : 0, dead: false });
   }
 
   function horde(s, lane, z, total, n) {          // a block of pins, a few of them tougher-looking rows
@@ -129,7 +162,7 @@
 
   function parcel(s, lane, z, hp, kind, w) {
     const amount = kind === 'recruits' ? Math.round(TUNE.recruits(w)) : kind === 'eraser' ? Math.round(5 + 0.9 * w) : 1;
-    hp = Math.max(6, Math.round(hp));
+    hp = Math.max(6, Math.round(hp * (1 - TUNE.bargain + roll(s) * 2 * TUNE.bargain)));
     s.parcels.push({ id: s.id++, x: laneX(lane), lane, z, hp, max: hp, kind, amount, shake: 0, half: 1.45, deep: 1.0 });
   }
 
@@ -148,11 +181,21 @@
     return 'recruits';
   }
 
+  // Nothing new sets off until there is room to deal with it, and a stapler waits for a clear ruler.
+  function ready(s) {
+    const boss = (s.wave + 1) % TUNE.bossEvery === 0, near = boss ? -4 : -TUNE.clear;
+    if (s.parcels.some(p => !p.open && p.z < near) || s.gates.some(g => !g.used && g.z < near)) return false;
+    return !boss || !s.foes.some(f => !f.dead && f.z < 1);
+  }
+
   function nextWave(s) {
     const w = ++s.wave, z = TUNE.spawn, gap = TUNE.gap(w), secs = gap / TUNE.march;
     const worth = price(s, w), budget = worth * secs;    // what a decent squad can shoot this wave
-    const H = budget * TUNE.hordeShare(w), P = budget * TUNE.parcelShare(w);
-    const n = Math.min(62, Math.round(5 + 2.7 * w)), side = roll(s) < 0.5 ? 0 : 1;
+    const now = strength(s), hit = now < TUNE.setback * Math.max(...s.past);   // lost a lot lately
+    s.past = hit ? [now, now] : [s.past[1], now];
+    const rest = hit ? TUNE.relief : w > 1 && w % TUNE.bossEvery === 1 ? 0.75 : 1;      // a breather after a bad knock, and after each stapler
+    const H = budget * TUNE.pressure(w) * rest, P = budget * TUNE.parcelShare(w);
+    const n = Math.min(62, Math.round(Math.min(5 + 2.7 * w, 8 + TUNE.crowd * now))), side = roll(s) < 0.5 ? 0 : 1;
     s.nextWave = s.dist + gap;
     s.ev.push({ k: 'wave', n: w });
 
@@ -176,10 +219,10 @@
 
     if (kind === 'classic') {                            // horde one side, parcel on the other
       horde(s, side, z, H, n);
-      parcel(s, 1 - side, z + 3, P, w === 1 ? 'recruits' : pickLoot(s, w), w);
-    } else if (kind === 'pickOne') {                     // two parcels, and not time for both
+      parcel(s, 1 - side, z + 13, P, w === 1 ? 'recruits' : pickLoot(s, w), w);
+    } else if (kind === 'pickOne') {                     // two parcels: one is comfortable, both takes good timing
       const a = w === 3 ? 'rapid' : pickLoot(s, w), b = w === 3 ? 'recruits' : pickLoot(s, w, a);
-      parcel(s, side, z, budget * TUNE.pickShare, a, w); parcel(s, 1 - side, z, budget * TUNE.pickShare, b, w);
+      parcel(s, side, z, budget * TUNE.pickShare, a, w); parcel(s, 1 - side, z - TUNE.stagger, budget * TUNE.pickShare, b, w);
       const k = Math.max(3, Math.round(n * 0.35));
       horde(s, side, z + 11, H * 0.2, k); horde(s, 1 - side, z + 7, H * 0.2, k);
     } else if (kind === 'gates') {                       // sticky notes: clear the pins, shoot one up, walk through it
@@ -197,7 +240,7 @@
         const lane = Math.floor(i / 5) % 2 ? side : 1 - side;
         foe(s, 'tack', laneX(lane) + (roll(s) - 0.5) * 4, z - 16 - i * 1.5 - roll(s), Math.max(1, H * 0.62 / m));
       }
-      parcel(s, side, z + 4, P * 0.9, pickLoot(s, w), w);
+      parcel(s, side, z + 13, P * 0.9, pickLoot(s, w), w);
     }
   }
 
@@ -238,7 +281,7 @@
       s.marks.push({ d: s.dist, k: 'boss' });
       s.ev.push({ k: 'bossDie', x: b.x, z: b.z });
       s.nextWave = s.dist + 26;
-      gatePair(s, -40, s.wave, [{ kind: 'times', val: 1.5 }, { kind: 'guns', val: 1 }]);   // the spoils
+      gatePair(s, -40, s.wave, [{ kind: 'times', val: Math.max(1.2, 1.6 - 0.1 * b.n) }, { kind: 'guns', val: 1 }]);   // the spoils
     }
   }
 
@@ -267,13 +310,13 @@
       }
       m.x += (s.x + q.x - m.x) * lag;
       m.z += (q.z - m.z) * Math.min(1, dt * 5);
-      m.step += dt * 9; m.kick = Math.max(0, m.kick - dt * 9);
+      m.step += dt * 9; m.kick = Math.max(0, m.kick - dt * 9); m.glow = Math.max(0, m.glow - dt * 2.5);
       m.cool -= dt;
       if (m.cool <= 0) {
         m.cool += 1 / R; if (m.cool < 0) m.cool = 0;
         if (s.shots.length < 560) {
           m.kick = 1;
-          s.shots.push({ x: m.x + 0.1, z: m.z - 0.7, d: D });
+          s.shots.push({ x: m.x + 0.1, z: m.z - 0.7, d: D * m.rank });
           s.ev.push({ k: 'shot', x: m.x + 0.1, z: m.z - 0.75 });
         }
       }
@@ -315,7 +358,7 @@
     }
     s.rockets = s.rockets.filter(r => !r.done);
 
-    if (!s.over && s.dist >= s.nextWave) nextWave(s);
+    if (!s.over && s.dist >= s.nextWave && ready(s)) nextWave(s);
 
     // sort foes into 2 cm bins so shots only look at neighbours
     const bins = BINS;
@@ -324,11 +367,15 @@
 
     for (const f of s.foes) {
       f.z += (f.speed * (s.over ? 0.4 : 1)) * dt + slide;
+      if (f.back > 0) { f.z -= 24 * f.back * dt; f.back = Math.max(0, f.back - dt * 3); }
       f.step += dt * (f.type === 'tack' ? 14 : f.type === 'clip' ? 5 : 9);
       f.flash = Math.max(0, f.flash - dt * 9); if (f.drop > 0) f.drop -= dt * 2.6;
       if (f.z > -15 && !s.over) {                         // close in on the squad
         const reach = f.type === 'clip' ? 2.0 : f.type === 'tack' ? 4.4 : 3.3, d = s.x - f.x;
         f.x += Math.sign(d) * Math.min(Math.abs(d) * 1.6, reach) * dt;
+      }
+      for (const p of s.parcels) if (!p.open && f.z < p.z && p.z - f.z < 12 + f.speed * 3 && Math.abs(f.x - p.x) < p.half + f.r + 0.2) {   // they go round a parcel in good time, never through it
+        f.x += (p.lane ? -1 : 1) * 8 * dt; f.z = Math.min(f.z, p.z - p.deep - f.r);
       }
       bins[bin(f.z)].push(f);
     }
@@ -340,7 +387,13 @@
     }
 
     // shots
-    for (const p of s.parcels) { p.z += slide; p.shake = Math.max(0, p.shake - dt * 7); }
+    for (const p of s.parcels) {
+      p.z += slide; p.shake = Math.max(0, p.shake - dt * 7);
+      if (p.z > -52 && p.z < -8) {                         // if the squad shrinks, so does the price: it never needs more fire than you have
+        const most = Math.max(6, Math.round(firepower(s) * TUNE.parcelMax));
+        if (p.hp > most) { if (p.hp === p.max) p.max = most; p.hp = most; }
+      }
+    }
     for (const g of s.gates) { g.z += slide; g.bump = Math.max(0, g.bump - dt * 6); g.up = Math.min(1, g.up + dt * 2.2); }
     const B = s.boss;
     let w = 0;
@@ -348,7 +401,7 @@
       const b = s.shots[i], z0 = b.z, z1 = b.z - TUNE.shotSpeed * dt;
       let gone = z1 < TUNE.range;
       if (!gone) for (const g of s.gates) if (!g.used && z0 >= g.z && z1 < g.z && Math.abs(b.x - g.x) < HALF - 0.1) {
-        gone = true; g.bump = 1; s.ev.push({ k: 'note', x: b.x, z: g.z });
+        gone = TUNE.solidNotes; g.bump = 1; s.ev.push({ k: 'note', x: b.x, z: g.z });
         if (g.kind === 'add' && g.val < g.max) { g.acc += b.d; while (g.acc >= g.per && g.val < g.max) { g.acc -= g.per; g.val++; s.ev.push({ k: 'tick', x: g.x, z: g.z, val: g.val }); } }
         break;
       }
@@ -377,7 +430,8 @@
     if (!s.over) {
       const wall = s.eraser > 0 ? -wallZ(s) : null;
       for (const f of s.foes) {
-        if (f.dead || f.z < -9 || f.z > 8) continue;
+        if (f.dead || f.z < -9 || f.z > 8 || f.back > 0) continue;
+        if ((f.chew -= dt) > 0) continue;
         if (wall !== null && f.z > wall - 0.4 && f.z < wall + 1 && Math.abs(f.x - s.x) < 2.55) {
           const n = Math.min(s.eraser, f.bite); s.eraser -= n; f.bite -= n;
           s.ev.push({ k: 'rub', x: f.x, z: wall });
@@ -385,11 +439,10 @@
         }
         for (let i = 0; i < s.men.length; i++) {
           const m = s.men[i];
-          if (!m.air && Math.abs(m.x - f.x) < f.r + 0.3 && Math.abs(m.z - f.z) < f.r + 0.3) {
-            loseMan(s, i, f.type); i--;
-            if (--f.bite <= 0) { hurtFoe(s, f, 1e9); break; }
-            if (s.over) break;
-          }
+          if (m.air || Math.abs(m.x - f.x) >= f.r + 0.3 || Math.abs(m.z - f.z) >= f.r + 0.3) continue;
+          loseMan(s, i, f.type); shove(s, f); f.chew = 0.2;
+          if (--f.bite <= 0) hurtFoe(s, f, 1e9);
+          break;
         }
         if (s.over) break;
       }
@@ -409,7 +462,7 @@
         let n = 0;
         if (g.kind === 'add' && g.val >= 0) n = recruit(s, g.val, g);
         else if (g.kind === 'add') { n = g.val; for (let i = 0; i < -g.val && !s.over; i++) loseMan(s, s.men.length - 1, 'note'); }
-        else if (g.kind === 'times') n = recruit(s, Math.max(4, Math.round(s.men.length * (g.val - 1))), g);
+        else if (g.kind === 'times') n = recruit(s, Math.max(4, Math.round(strength(s) * (g.val - 1))), g);
         else { s.rounds++; if (s.rapid < TUNE.rapidMax) s.rapid++; }
         if (g.kind !== 'add' || g.val > 0) s.marks.push({ d: s.dist, k: g.kind === 'guns' ? 'guns' : 'recruits' });
         s.ev.push({ k: 'gate', x: g.x, z: g.z, kind: g.kind, n });
@@ -428,14 +481,17 @@
         B.x += (laneX(B.lane) - B.x) * Math.min(1, dt * 6);
         if (B.t > Math.max(0.75, 1.5 - B.n * 0.13)) {
           B.mode = 'fire'; B.t = 0; B.jaw = 1; B.shots++;
-          const rows = Math.min(6, B.n + Math.floor((B.shots - 1) / 3));     // gentle to begin with: a single row of staples
+          const rows = Math.max(1, Math.min(5, Math.round(strength(s) * TUNE.staples / 5)));     // five staples to a row
           for (let r = 0; r < rows; r++) for (let c = 0; c < 5; c++) s.bolts.push({ id: s.id++, x: laneX(B.lane) + (c - 2) * 1.02 + (r % 2 ? 0.25 : -0.25), z: B.z + 3 - r * 1.5, spin: roll(s) * 6 });
           s.ev.push({ k: 'staple', x: B.x, z: B.z });
-          const other = 1 - B.lane, n = Math.min(26, 4 * B.n - 1 + Math.floor(B.shots / 2));   // and pins down the safe side
-          horde(s, other, B.z - 4, price(s, s.wave) * Math.min(1.7, 0.05 + 0.35 * B.n), n);
+          const other = 1 - B.lane, n = Math.round(Math.min(26, 4 * B.n - 1 + B.shots / 2, 5 + strength(s) * 0.35));   // and pins down the safe side
+          horde(s, other, B.z - 4, price(s, s.wave) * TUNE.bossPins(B.n), n);
         }
       } else if (B.mode === 'fire') {
-        if (B.t > 0.7) { B.mode = 'move'; B.t = 0; B.tx = laneX(roll(s) < 0.5 ? 0 : 1) * (0.3 + roll(s) * 0.7); }
+        if (B.t > 0.7 && B.shots >= TUNE.bossVolleys(B.n)) { B.mode = 'leave'; B.t = 0; s.ev.push({ k: 'bossEmpty', x: B.x, z: B.z }); s.nextWave = s.dist + 14; }
+        else if (B.t > 0.7) { B.mode = 'move'; B.t = 0; B.tx = laneX(roll(s) < 0.5 ? 0 : 1) * (0.3 + roll(s) * 0.7); }
+      } else if (B.mode === 'leave') {
+        B.z -= Math.min(26, B.t * 22) * dt; if (B.z < -75) s.boss = null;
       } else if (B.mode === 'dead') {
         B.z += slide; if (B.t > 2.4) s.boss = null;
       }
@@ -456,12 +512,12 @@
     s.parcels = s.parcels.filter(p => !p.open && p.z < 12);
     s.gates = s.gates.filter(g => g.z < 3);
 
-    if ((s.logT -= dt) <= 0 && !s.over) { s.logT = 0.5; s.log.push([s.dist, s.men.length]); }
+    if ((s.logT -= dt) <= 0 && !s.over) { s.logT = 0.5; s.log.push([s.dist, strength(s)]); }
   }
 
   // front edge of the squad, where the eraser is pushed along
   function wallZ(s) { let z = 0; for (let i = 0; i < s.men.length; i++) z = Math.max(z, -SLOTS[i].z); return z + 1.15; }
 
-  const Sim = { TUNE, LANE, HALF, EDGE, FOES, LOOT, SLOTS, create, step, firepower, rate, damage, laneOf, laneX, wallZ };
+  const Sim = { TUNE, LANE, HALF, EDGE, FOES, LOOT, SLOTS, create, step, recruit, strength, firepower, rate, damage, laneOf, laneX, wallZ };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof self !== 'undefined' ? self : this);

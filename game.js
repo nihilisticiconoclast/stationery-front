@@ -32,7 +32,7 @@
     Sound.wake(); s = Sim.create(); view.clear(); slowmo = 1; pain = 0; grab = null; view.setBest(best, metres(best)); shown = {}; $('kit').textContent = ''; $('toast').textContent = ''; say(''); show('play');
   }
   function demo() {                                // the start screen plays itself, a little way into a good run
-    s = Sim.create(4); s.wave = 6; s.dist = 212; s.nextWave = 213; for (let i = 0; i < 17; i++) { const q = Sim.SLOTS[s.men.length]; s.men.push({ id: s.id++, x: q.x, z: q.z, fx: 0, fz: 0, air: 0, wait: 0, cool: Math.random() * 0.3, step: Math.random() * 6, kick: 0 }); } s.rapid = 2; s.rounds = 1; s.bazooka = 1;
+    s = Sim.create(4); s.wave = 6; s.dist = 212; s.nextWave = 213; Sim.recruit(s, 17); s.rapid = 2; s.rounds = 1; s.bazooka = 1;
     for (let i = 0; i < 160; i++) { pilot(); Sim.step(s, 1 / 40); }
   }
   let pilotT = 0;
@@ -66,13 +66,13 @@
   function chart() {
     const el = $('chart'), W = el.clientWidth || 320, H = 132, L = s.log.concat([[s.dist, 0]]), far = Math.max(60, s.dist), top = Math.max(8, s.peak), base = H - 30, X = d => 6 + d / far * (W - 12), Y = n => base - n / top * (base - 34);
     let worst = 0, wi = 0; for (let i = 0; i < L.length; i++) { let j = i; while (j > 0 && L[i][0] - L[j - 1][0] < 45) j--; const drop = L[j][1] - L[i][1]; if (drop > worst) { worst = drop; wi = i; } }
-    const step = far > 1200 ? 200 : far > 500 ? 100 : 50; let t = '';
+    const step = far > 2600 ? 500 : far > 1200 ? 200 : far > 500 ? 100 : 50; let t = '';
     for (let d = 0; d <= far; d += step / 10) t += `<path d="M${X(d).toFixed(1)} ${base}v${d % step ? (Math.round(d / step * 10) % 5 ? 4 : 7) : 11}"/>`;
-    let n = ''; for (let d = step; d <= far - step * 0.3; d += step) n += `<text x="${X(d).toFixed(1)}" y="${H - 6}">${d / 100}</text>`;
+    let n = ''; for (let d = step; X(d) < W - 26; d += step) n += `<text x="${X(d).toFixed(1)}" y="${H - 6}">${d / 100}</text>`;
     const line = L.map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L'), pk = L.reduce((a, p) => p[1] > a[1] ? p : a, [0, 0]);
     const boss = s.marks.filter(m => m.k === 'boss').map((m, i) => `<g class="boss"><path d="M${X(m.d).toFixed(1)} ${base}V${i ? 24 : 17}"/>${i ? '' : `<text x="${Math.max(34, X(m.d)).toFixed(1)}" y="12">stapler</text>`}</g>`).join('');
     const loot = s.marks.filter(m => m.k !== 'boss').map(m => `<circle cx="${X(m.d).toFixed(1)}" cy="${base - 5}" r="3.2"/>`).join('');
-    const px = Math.min(W - 40, Math.max(40, X(pk[0]))), wx = Math.min(W - 44, Math.max(52, X(L[wi][0]) - 6));
+    const px = Math.min(W - 60, Math.max(60, X(pk[0]))), wx = Math.min(W - 44, Math.max(52, X(L[wi][0]) - 6));
     el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Squad size along the ruler: peaked at ${s.peak}, biggest loss ${worst}"><rect class="rule" x="0" y="${base}" width="${W}" height="${H - base}"/><g class="ticks">${t}</g><g class="nums">${n}<text x="${W - 12}" y="${H - 6}">m</text></g>${boss}<path class="area" d="M${X(0)} ${base}L${line}V${base}Z"/><path class="line" d="M${line}"/><g class="loot">${loot}</g><text class="peak" x="${px.toFixed(1)}" y="${Math.max(12, Y(pk[1]) - 5).toFixed(1)}">${s.peak} at your peak</text>${worst > 3 && Math.abs(wx - px) > 70 ? `<text class="worst" x="${wx.toFixed(1)}" y="${Math.min(base - 14, Y(L[wi][1]) - 14).toFixed(1)}">lost ${worst} here</text>` : ''}</svg>`;
   }
 
@@ -98,12 +98,12 @@
   }
   function words() {
     let n = 0;
-    if (s.men.length && !s.gates.some(g => !g.used && g.z > -11)) tagAt(n++, s.x, 2.0, Math.min(-1.2, -Sim.wallZ(s) + 0.6), String(s.men.length), 'tape count');
+    if (s.men.length && !s.gates.some(g => !g.used && g.z > -11)) tagAt(n++, s.x, 2.0, Math.min(-1.2, -Sim.wallZ(s) + 0.6), String(Sim.strength(s)), 'tape count');
     for (const p of s.parcels) if (p.z > -45 && p.z < 3) tagAt(n++, p.x, 2.6, p.z - 0.6, SHORT[p.kind](p.amount), 'tape tag ' + p.kind);
     for (const f of s.foes) if (f.type === 'clip' && f.z > -45 && f.z < 2 && n < 12) tagAt(n++, f.x, 2.7, f.z, String(Math.ceil(f.hp)), 'tape tag foe');
     for (let i = n; i < tags.length; i++) tags[i].hidden = true;
     $('dist').textContent = metres(s.dist);
-    const B = s.boss, bar = $('boss'); bar.hidden = !B || B.mode === 'dead'; if (B) $('boss-fill').style.width = (100 * B.hp / B.max).toFixed(1) + '%';
+    const B = s.boss, bar = $('boss'); bar.hidden = !B || B.mode === 'dead' || B.mode === 'leave'; if (B) $('boss-fill').style.width = (100 * B.hp / B.max).toFixed(1) + '%';
     kit();
   }
 
@@ -114,10 +114,12 @@
       if (e.k === 'open') toast(e.kind === 'recruits' ? (e.n ? '+' + e.n + ' soldiers' : 'Squad full') : NAMES[e.kind], e.kind);
       else if (e.k === 'gate') toast(e.kind === 'guns' ? 'Guns up' : e.n < 0 ? '\u2212' + -e.n + ' soldiers' : e.n ? '+' + e.n + ' soldiers' : 'Squad full', e.n < 0 ? 'red' : 'recruits');
       else if (e.k === 'manDown') { pain = Math.min(1, pain + 0.4); if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) { /* not allowed here */ } }
-      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shooting a sticky note raises its number. Then walk through it.'); if (e.n === 3) hint('pick', 'Two parcels, and probably only time for one. Pick.'); }
+      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shots go through sticky notes and raise the number. Then walk through it.'); if (e.n === 3) hint('pick', 'Two parcels, one behind the other. Take one, or be quick and take both.'); }
       else if (e.k === 'bossIn') { toast('Stapler!', 'red'); }
       else if (e.k === 'aim') hint('aim', 'Red ink: staples are coming down that lane. Move!');
       else if (e.k === 'bossDie') toast('Stapler jammed', 'recruits');
+      else if (e.k === 'bossEmpty') toast('Out of staples');
+      else if (e.k === 'promote') hint('rank', 'The ruler is full, so recruits now turn soldiers bronze. A bronze one counts as two.');
       else if (e.k === 'over') { slowmo = 0.3; setTimeout(finish, 1500); }
     }
   }

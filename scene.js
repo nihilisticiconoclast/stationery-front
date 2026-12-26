@@ -58,6 +58,9 @@
       eu.set(rx, ry, rz); mx.compose(ps.set(x, y, z), qt.setFromEuler(eu), sc.set(sx, sy, sz)); m.setMatrixAt(m.count, mx);
       m.instanceColor.setXYZ(m.count, k, g === undefined ? k : g, b === undefined ? k : b); m.count++;
     }
+    // promoted soldiers are the same moulding in a different plastic: tint = wanted colour / army green
+    const tint = hex => { const a = new T.Color(INK.army), b = new T.Color(hex); return [b.r / a.r, b.g / a.g, b.b / a.b]; };
+    const RANK = [null, [1, 1, 1], tint('#b4622a'), tint('#cdd8de'), tint('#f3b81c')], RANKHEX = [null, INK.army, '#d98a4c', '#e6eef2', '#ffd65a'];
     const plain = o => new T.MeshBasicMaterial(Object.assign({ toneMapped: false }, o));
     const C = {
       men: crowd(M.soldier(), plastic, 150), pin: crowd(M.pin(), plastic, 420), tack: crowd(M.tack(), plastic, 160), clip: crowd(M.clip(), plastic, 24),
@@ -82,7 +85,7 @@
       g.add(b, l, s); g.visible = false; scene.add(g); return { g, face, s, id: 0 };
     });
     const noteGeo = new T.PlaneGeometry(4.7, 2.64, 10, 6); { const p = noteGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 2.35, y = (1.32 - p.getY(i)) / 2.64; p.setZ(i, 0.28 * y * y + 0.10 * (1 - x * x)); } noteGeo.computeVertexNormals(); }
-    const notes = Array.from({ length: 6 }, () => { const n = note(), m = new T.Mesh(noteGeo, new T.MeshStandardMaterial({ map: n.t, side: T.DoubleSide, roughness: 0.85, envMapIntensity: 0.25, transparent: true, opacity: 0.96 })); m.castShadow = true; m.visible = false; scene.add(m); return { m, n, id: 0 }; });
+    const notes = Array.from({ length: 6 }, () => { const n = note(), m = new T.Mesh(noteGeo, new T.MeshStandardMaterial({ map: n.t, side: T.DoubleSide, roughness: 0.85, envMapIntensity: 0.25, transparent: true, opacity: 0.84 })); m.castShadow = true; m.visible = false; scene.add(m); return { m, n, id: 0 }; });
     const boss = new T.Group(), arm = new T.Mesh(stapler.arm(), plastic.clone()), bossBase = new T.Mesh(stapler.base(), plastic); arm.position.set(0, 1.05, -2.4); boss.add(bossBase, arm); for (const m of [arm, bossBase]) m.castShadow = m.receiveShadow = true; boss.visible = false; scene.add(boss);
     const ht = hatch(); ht.repeat.set(1, 7); const warn = new T.Mesh(new T.PlaneGeometry(5.2, 36), new T.MeshBasicMaterial({ map: ht, transparent: true, opacity: 0, depthWrite: false })); warn.rotation.x = -PI / 2; warn.position.set(0, 0.03, -8); warn.visible = false; scene.add(warn);
     const best = new T.Group(); { const p = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 4.6, 6), new T.MeshStandardMaterial({ color: '#e7c791' })); p.position.y = 2.3; p.castShadow = true; const f = new T.Mesh(new T.PlaneGeometry(2.8, 1.4), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.9 })); f.position.set(-1.44, 3.85, 0); f.castShadow = true; best.add(p, f); best.flag = f; best.visible = false; scene.add(best); }
@@ -112,6 +115,9 @@
           else if (Math.random() < 0.4) puff(e.x, 0.4, e.z, 1, 0.38, 1.5); break;
         }
         case 'manDown': fallen.push({ x: e.x, z: e.z, y: 0, vy: rnd(3, 6), t: 0, ry: Math.random() * 6.28, d: Math.random() < 0.5 ? 1 : -1 }); if (fallen.length > 60) fallen.shift(); shake = Math.max(shake, 0.22); break;
+        case 'chip': scraps(e.x, 1.2, e.z, 5, ['#d98a4c', '#ffe9a8'], 0.15, 6); shake = Math.max(shake, 0.14); break;
+        case 'promote': scraps(e.x, 1.5, e.z, 4, RANKHEX[e.rank], 0.15, 5); break;
+        case 'bossEmpty': puff(e.x, 1.0, e.z + 3, 6, 0.6, 4); break;
         case 'open': scraps(e.x, 1.1, e.z, 26, [INK.kraft, '#b57b43', '#e0b47c'], 0.42, 9); scraps(e.x, 1.4, e.z, 16, PAPER, 0.2, 11); puff(e.x, 0.8, e.z, 7, 0.75, 4); shake = Math.max(shake, 0.4); punch = 1; break;
         case 'crush': scraps(e.x, 0.8, e.z, 20, [INK.kraft, '#b57b43'], 0.4, 7); shake = Math.max(shake, 0.6); break;
         case 'boom': puff(e.x, 0.6, e.z, 13, 1.0, 6, true); scraps(e.x, 0.6, e.z, 9, ['#ffb03a', '#4a4642', '#ff6a13'], 0.2, 9); shake = Math.max(shake, 0.42); break;
@@ -172,7 +178,8 @@
       for (const m of s.men) {
         if (m.air) { if (m.wait > 0) continue; const u = 1 - m.air; put(C.men, m.x, Math.sin(u * PI) * 4.2, m.z, Math.sin(u * PI * 2) * 0.5, 0, (m.id % 2 ? 1 : -1) * Math.sin(u * PI) * 0.6, 0.95, 0.95, 0.95, 1.12); continue; }
         const h = Math.abs(Math.sin(m.step));
-        put(C.men, m.x, h * 0.10, m.z + m.kick * 0.07, m.kick * 0.05, -s.vx * 0.010, Math.sin(m.step) * 0.055 - s.vx * 0.012, 0.95, 0.95, 0.95, 0.95 + (m.id * 7 % 11) * 0.011);
+        const c = RANK[m.rank], v = (0.95 + (m.id * 7 % 11) * 0.011) * (1 + m.glow * 0.7), z = 0.95 + m.glow * 0.16;
+        put(C.men, m.x, h * 0.10, m.z + m.kick * 0.07, m.kick * 0.05, -s.vx * 0.010, Math.sin(m.step) * 0.055 - s.vx * 0.012, z, z, z, c[0] * v, c[1] * v, c[2] * v);
         if (m.kick > 0.55) put(C.flash, m.x + 0.114, 0.99 + h * 0.10, m.z - 1.02, 0, 0, m.id, m.kick, m.kick, m.kick * 1.1, 1);
       }
       for (let i = 0; i < Math.min(s.bazooka, s.men.length); i++) { const m = s.men[(i * 3 + 1) % s.men.length]; if (!m.air) put(C.tube, m.x - 0.26, 1.28 + Math.abs(Math.sin(m.step)) * 0.1, m.z, 0.06, 0, 0, 1, 1, 1, 1); }
@@ -201,13 +208,13 @@
         if (!pairs.has(g.pair)) { pairs.add(g.pair); for (const x of [-5.45, 0, 5.45]) put(C.post, x, -0.2 - 5 * rise(g.up), g.z - 0.15, 0, 0.3, 0, 1, 1, 1, 1); }
         if (g.used) continue;
         let n = notes.find(n => n.id === g.id); if (!n) { n = notes.find(n => !n.id); if (!n) continue; n.id = g.id; n.m.visible = true; n.v = 0; }
-        n.n.draw(g.kind === 'add' ? (g.val >= 0 ? '+' + g.val : '\u2212' + -g.val) : g.kind === 'times' ? '\u00d71.5' : 'guns up', g.kind !== 'add' || g.val >= 0);
+        n.n.draw(g.kind === 'add' ? (g.val >= 0 ? '+' + g.val : '\u2212' + -g.val) : g.kind === 'times' ? '\u00d7' + g.val.toFixed(1) : 'guns up', g.kind !== 'add' || g.val >= 0);
         n.v += ((g.bump * 0.22) - n.v) * Math.min(1, dt * 14); n.m.position.set(g.x, 2.55 - 5 * rise(g.up), g.z); n.m.rotation.x = -n.v - 0.05;
       }
 
       const B = s.boss; boss.visible = !!B && !(B.mode === 'dead' && B.t > 0.12);
       if (B && boss.visible) {
-        const hop = B.mode === 'enter' ? Math.abs(Math.sin(B.t * 9)) * 1.3 : B.mode === 'move' ? Math.abs(Math.sin(B.t * 8)) * 0.35 : 0, open = B.mode === 'aim' ? Math.min(1, B.t * 2.5) : 0;
+        const hop = B.mode === 'enter' ? Math.abs(Math.sin(B.t * 9)) * 1.3 : B.mode === 'move' ? Math.abs(Math.sin(B.t * 8)) * 0.35 : B.mode === 'leave' ? Math.abs(Math.sin(B.t * 11)) * 0.8 : 0, open = B.mode === 'aim' ? Math.min(1, B.t * 2.5) : B.mode === 'leave' ? 0.5 + 0.5 * Math.sin(B.t * 26) : 0;   // snapping away with nothing left in it
         boss.position.set(B.x + (B.mode === 'aim' ? Math.sin(B.t * 60) * 0.05 : 0), hop, B.z); boss.rotation.set(B.mode === 'fire' ? Math.max(0, 0.16 - B.t * 0.5) : 0, Math.max(-0.35, Math.min(0.35, (s.x - B.x) * 0.05)), 0);
         arm.rotation.x = -(0.10 + 0.46 * open) * (B.mode === 'fire' ? Math.min(1, B.t * 1.6) : 1); arm.material.emissive.setRGB(B.flash * 0.35, B.flash * 0.16, B.flash * 0.10); boss.scale.setScalar(1 + 0.03 * Math.min(4, B.n));
       }

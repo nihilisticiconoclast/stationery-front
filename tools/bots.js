@@ -49,6 +49,27 @@ const bots = {
     };
   },
   slowChooser: () => bots.chooser(0.6),
+  judge: (react = 0.25) => {      // reads the label: is this parcel worth more soldiers than would be lost while opening it?
+    let lane = 1, t = 0;
+    return s => {
+      if (s.t < t) return Sim.laneX(lane);
+      const now = lane, F = Math.max(1, Sim.firepower(s)), men = Sim.strength(s), T = Sim.TUNE, d = dodge(s);
+      if (d !== null && s.boss) lane = d;
+      else {
+        const ahead = s.foes.filter(f => !f.dead && f.z > -60), each = ahead.length ? ahead.reduce((a, f) => a + f.hp / f.bite, 0) / ahead.length : 1e9;   // shots per soldier saved
+        const worth = p => ({ recruits: p.amount, eraser: p.amount * 0.8, bazooka: men * 0.25, rapid: men * T.rapid / (1 + T.rapid * s.rapid) * 1.6, rounds: men * T.rounds / (1 + T.rounds * s.rounds) * 1.6 })[p.kind];
+        const p = s.parcels.filter(p => !p.open && p.z < -2 && p.z > -49 && p.hp / F < (-p.z - 1) / 5 && worth(p) > p.hp / each).sort((a, b) => worth(b) * each - b.hp - worth(a) * each + a.hp)[0];
+        const notes = s.gates.filter(g => !g.used && g.z > -48), here = notes.filter(g => g.z > -10).sort((a, b) => (b.kind === 'add' ? b.val : 50) - (a.kind === 'add' ? a.val : 50))[0];
+        const up = notes.filter(g => g.kind === 'add' && g.val < g.max).sort((a, b) => b.max - a.max)[0], close = nearest(s, 0) > nearest(s, 1) ? 0 : 1;
+        if (here) lane = here.lane; else if (p) lane = p.lane;
+        else if (nearest(s, close) > -22) lane = close; else if (up) lane = up.lane;
+        else if (ahead.some(f => f.z > -49)) lane = close;
+        else { const any = s.parcels.find(p => !p.open && p.z < -2); if (any) lane = any.lane; else if (s.boss) lane = Sim.laneOf(s.boss.x); }
+      }
+      if (lane !== now) t = s.t + react;
+      return Sim.laneX(lane);
+    };
+  },
   human: () => {                  // the chooser, but late, and wrong one time in six
     const c = bots.chooser(0.45); let wrong = 0, last = 0;
     return s => { let x = c(s); if (Math.sign(x) !== last) { last = Math.sign(x); wrong = Math.random() < 0.17 ? s.t + 1.6 : 0; } return s.t < wrong ? -x : x; };
@@ -63,7 +84,7 @@ for (const name of (process.argv[3] || Object.keys(bots).join()).split(',')) {
   const d = [], w = [], t = [], by = {}, traj = {};
   for (let i = 0; i < N; i++) {
     const s = Sim.create(1000 + i), bot = bots[name](); let last = 0;
-    while (!s.over && s.t < CAP) { s.tx = bot(s); Sim.step(s, DT); if (s.wave !== last) { last = s.wave; (traj[last] ||= []).push([s.men.length, Sim.firepower(s), s.rapid, s.rounds, s.bazooka]); } }
+    while (!s.over && s.t < CAP) { s.tx = bot(s); Sim.step(s, DT); if (s.wave !== last) { last = s.wave; (traj[last] ||= []).push([Sim.strength(s), Sim.firepower(s), s.rapid, s.rounds, s.bazooka]); } }
     d.push(s.dist); w.push(s.wave); t.push(s.t); by[s.endedBy || 'time'] = (by[s.endedBy || 'time'] || 0) + 1;
   }
   console.log(name.padEnd(12), 'wave p10/50/90', [.1, .5, .9].map(p => q(w, p)).join('/').padEnd(10), 'secs', [.1, .5, .9].map(p => Math.round(q(t, p))).join('/').padEnd(12), 'cm', Math.round(q(d, .5)), JSON.stringify(by));
@@ -71,7 +92,7 @@ for (const name of (process.argv[3] || Object.keys(bots).join()).split(',')) {
 }
 if (process.argv[4]) {
   const tr = out[process.argv[4]];
-  console.log('wave  alive  men  power  expected  rapid rounds baz');
+  console.log('wave  alive  squad  power  expected  rapid rounds baz');
   for (const w in tr) console.log(String(w).padStart(3), String(tr[w].length).padStart(6), ...[0, 1].map(k => q(tr[w].map(r => r[k]), .5).toFixed(0).padStart(6)), Sim.TUNE.power(+w).toFixed(0).padStart(7), ...[2, 3, 4].map(k => (tr[w].reduce((a, r) => a + r[k], 0) / tr[w].length).toFixed(1).padStart(6)));
 }
 }
