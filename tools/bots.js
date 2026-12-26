@@ -57,7 +57,7 @@ const bots = {
       if (d !== null && s.boss) lane = d;
       else {
         const ahead = s.foes.filter(f => !f.dead && f.z > -60), each = ahead.length ? ahead.reduce((a, f) => a + f.hp / f.bite, 0) / ahead.length : 1e9;   // shots per soldier saved
-        const worth = p => ({ recruits: p.amount, eraser: p.amount * 0.8, bazooka: men * 0.25, rapid: men * T.rapid / (1 + T.rapid * s.rapid) * 1.6, rounds: men * T.rounds / (1 + T.rounds * s.rounds) * 1.6 })[p.kind];
+        const worth = p => ({ recruits: p.amount, eraser: p.amount * 0.8, brass: p.amount * 0.4, bazooka: men * 0.25, rapid: men * T.rapid / (1 + T.rapid * s.rapid) * 1.6, rounds: men * T.rounds / (1 + T.rounds * s.rounds) * 1.6 })[p.kind];
         const p = s.parcels.filter(p => !p.open && p.z < -2 && p.z > -49 && p.hp / F < (-p.z - 1) / 5 && worth(p) > p.hp / each).sort((a, b) => worth(b) * each - b.hp - worth(a) * each + a.hp)[0];
         const notes = s.gates.filter(g => !g.used && g.z > -48), here = notes.filter(g => g.z > -10).sort((a, b) => (b.kind === 'add' ? b.val : 50) - (a.kind === 'add' ? a.val : 50))[0];
         const up = notes.filter(g => g.kind === 'add' && g.val < g.max).sort((a, b) => b.max - a.max)[0], close = nearest(s, 0) > nearest(s, 1) ? 0 : 1;

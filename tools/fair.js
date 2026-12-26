@@ -1,11 +1,12 @@
 // Looks for moments the player could not have got out of, by watching thousands of waves.
-//   node tools/fair.js 100          100 games each from two simulated players
+//   node tools/fair.js 100          100 games each from two simulated players, half with no perks and half with all of them
 // Run it after changing sim.js or adding a new kind of wave. Every count should be 0, or for boxes very nearly.
 const Sim = require(process.argv[3] || '../sim.js'), { bots } = require('./bots.js');
 const N = +(process.argv[2] || 100), DT = 1 / 40, q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)];
 let waves = 0, blocked = 0, early = 0, dear = 0, hidden = 0, reached = 0; const cost = [], seen = [];
-for (const name of ['chooser', 'human']) for (let i = 0; i < N; i++) {
-  const s = Sim.create(40000 + i), bot = bots[name](), open = new Map(), priced = new Set(), counted = new Set(); let wall = false;
+const all = {}; for (const k in Sim.TUNE.perk) all[k] = Sim.TUNE.perk[k][1];
+for (const name of ['judge', 'human']) for (let i = 0; i < N; i++) {
+  const s = Sim.create(40000 + i, { perks: i % 2 ? all : {} }), bot = bots[name](), open = new Map(), priced = new Set(), counted = new Set(); let wall = false;
   while (!s.over && s.t < 720) {
     s.tx = bot(s); Sim.step(s, DT);
     if (s.over) break;

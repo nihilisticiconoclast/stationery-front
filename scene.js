@@ -4,7 +4,7 @@
   'use strict';
 
   function create(canvas) {
-    const T = root.THREE, { INK, models: M, stapler, ruler, mat, kraft, hatch, tag, note, flag, icon } = root.Toys, Sim = root.Sim, PI = Math.PI;
+    const T = root.THREE, { INK, models: M, stapler, ruler, mat, kraft, hatch, strip, tag, note, flag, badge } = root.Toys, Sim = root.Sim, Perks = root.Perks, PI = Math.PI;
     const R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
     const scene = new T.Scene(); scene.background = new T.Color(INK.haze); scene.fog = new T.Fog(INK.haze, 40, 80);
@@ -67,15 +67,15 @@
       staple: crowd(M.staple(), plastic, 60), rocket: crowd(M.rocket(), plastic, 12), tube: crowd(M.bazooka(), plastic, 6), post: crowd(M.post(), plastic, 9),
       shot: crowd(new T.CapsuleGeometry(0.075, 0.75, 2, 6).rotateX(PI / 2), plain({ color: '#ff6a13' }), 600, false),
       flash: crowd(new T.ConeGeometry(0.17, 0.62, 6).rotateX(-PI / 2).translate(0, 0, -0.3), plain({ color: '#fff3b0' }), 90, false),
+      zip: crowd(new T.BoxGeometry(0.13, 0.13, 1), plain({ color: '#c8743a' }), 40, false),
       bit: crowd(new T.BoxGeometry(1, 0.35, 0.8), new T.MeshStandardMaterial({ roughness: 0.6, envMapIntensity: 0.3 }), 460), wool: crowd(new T.IcosahedronGeometry(1, 2), new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.5 }), 170),
     };
     const wall = new T.Mesh(M.wall(), plastic); wall.castShadow = wall.receiveShadow = true; wall.visible = false; scene.add(wall);
 
     // ---------------------------------------------------------------- parcels, sticky notes, stapler, warning, flag
     const kt = kraft(), sticker = {};
-    for (const [k, col] of Object.entries({ recruits: INK.army, rapid: '#ef7d1a', rounds: '#3f4a52', bazooka: '#8b4fa3', eraser: '#e8607a' })) {
-      const c = document.createElement('canvas'); c.width = c.height = 192; const g = c.getContext('2d'); g.fillStyle = '#fbf6e6'; g.beginPath(); g.arc(96, 96, 92, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(96, 96, 82, 0, 7); g.fill();
-      g.translate(46, 44); g.fillStyle = '#fffdf4'; icon[k](g); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; sticker[k] = new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, envMapIntensity: 0.3 });
+    for (const [k, col] of Object.entries({ recruits: INK.army, rapid: '#ef7d1a', rounds: '#3f4a52', bazooka: '#8b4fa3', eraser: '#e8607a', brass: '#d2951c' })) {
+      const t = new T.CanvasTexture(badge(k, col, 192, true)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; sticker[k] = new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, envMapIntensity: 0.3 });
     }
     const boxMat = new T.MeshStandardMaterial({ map: kt, roughness: 0.85, envMapIntensity: 0.25 });
     const parcels = Array.from({ length: 6 }, () => {
@@ -88,11 +88,12 @@
     const notes = Array.from({ length: 6 }, () => { const n = note(), m = new T.Mesh(noteGeo, new T.MeshStandardMaterial({ map: n.t, side: T.DoubleSide, roughness: 0.85, envMapIntensity: 0.25, transparent: true, opacity: 0.84 })); m.castShadow = true; m.visible = false; scene.add(m); return { m, n, id: 0 }; });
     const boss = new T.Group(), arm = new T.Mesh(stapler.arm(), plastic.clone()), bossBase = new T.Mesh(stapler.base(), plastic); arm.position.set(0, 1.05, -2.4); boss.add(bossBase, arm); for (const m of [arm, bossBase]) m.castShadow = m.receiveShadow = true; boss.visible = false; scene.add(boss);
     const ht = hatch(); ht.repeat.set(1, 7); const warn = new T.Mesh(new T.PlaneGeometry(5.2, 36), new T.MeshBasicMaterial({ map: ht, transparent: true, opacity: 0, depthWrite: false })); warn.rotation.x = -PI / 2; warn.position.set(0, 0.03, -8); warn.visible = false; scene.add(warn);
+    const sticky = new T.Mesh(new T.PlaneGeometry(11.7, Sim.TUNE.strip[1] - Sim.TUNE.strip[0]), new T.MeshStandardMaterial({ map: strip(), transparent: true, depthWrite: false, roughness: 0.22, envMapIntensity: 0.9 })); sticky.rotation.x = -PI / 2; sticky.position.set(0, 0.045, (Sim.TUNE.strip[0] + Sim.TUNE.strip[1]) / 2); sticky.receiveShadow = true; sticky.visible = false; scene.add(sticky);
     const best = new T.Group(); { const p = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 4.6, 6), new T.MeshStandardMaterial({ color: '#e7c791' })); p.position.y = 2.3; p.castShadow = true; const f = new T.Mesh(new T.PlaneGeometry(2.8, 1.4), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.9 })); f.position.set(-1.44, 3.85, 0); f.castShadow = true; best.add(p, f); best.flag = f; best.visible = false; scene.add(best); }
     let bestAt = 0;
 
     // ---------------------------------------------------------------- loose bits: popped pins, fallen men, scraps and cotton-wool smoke
-    const loose = [], fallen = [], bits = [], wool = [];
+    const loose = [], fallen = [], bits = [], wool = [], zips = [];
     const rnd = (a, b) => a + (b - a) * Math.random(), col = new T.Color();
     function scraps(x, y, z, n, hex, size, power) {
       for (let i = 0; i < n && bits.length < 440; i++) { col.set(Array.isArray(hex) ? hex[i % hex.length] : hex); const a = Math.random() * 6.28, v = rnd(0.3, 1) * power; bits.push({ x, y, z, vx: Math.cos(a) * v, vy: rnd(0.5, 1.2) * power, vz: Math.sin(a) * v - 1, rx: a, ry: a * 2, w: rnd(-14, 14), s: size * rnd(0.6, 1.3), t: 0, life: rnd(0.5, 1.0), r: col.r, g: col.g, b: col.b }); }
@@ -117,15 +118,18 @@
         case 'manDown': fallen.push({ x: e.x, z: e.z, y: 0, vy: rnd(3, 6), t: 0, ry: Math.random() * 6.28, d: Math.random() < 0.5 ? 1 : -1 }); if (fallen.length > 60) fallen.shift(); shake = Math.max(shake, 0.22); break;
         case 'chip': scraps(e.x, 1.2, e.z, 5, ['#d98a4c', '#ffe9a8'], 0.15, 6); shake = Math.max(shake, 0.14); break;
         case 'promote': scraps(e.x, 1.5, e.z, 4, RANKHEX[e.rank], 0.15, 5); break;
+        case 'ping': if (zips.length < 38) zips.push({ x: e.x, z: e.z, x2: e.x2, z2: e.z2, t: 0 }); break;
+        case 'through': if (Math.random() < 0.5) scraps(e.x, 1.0, e.z, 1, '#fffdf4', 0.13, 4); break;
+        case 'glue': puff(e.x, 0.5, e.z - 2, 26, 1.3, 11); puff(e.x, 0.4, e.z - 9, 18, 1.1, 9); scraps(e.x, 1, e.z - 3, 24, ['#ffffff', '#dff0f8', '#bfe0f0'], 0.3, 10); shake = 1; punch = 1; break;
         case 'bossEmpty': puff(e.x, 1.0, e.z + 3, 6, 0.6, 4); break;
-        case 'open': scraps(e.x, 1.1, e.z, 26, [INK.kraft, '#b57b43', '#e0b47c'], 0.42, 9); scraps(e.x, 1.4, e.z, 16, PAPER, 0.2, 11); puff(e.x, 0.8, e.z, 7, 0.75, 4); shake = Math.max(shake, 0.4); punch = 1; break;
+        case 'open': if (e.kind === 'brass') scraps(e.x, 1.6, e.z, 26, ['#f6cf63', '#e0a42b', '#fff0b8'], 0.24, 12); scraps(e.x, 1.1, e.z, 26, [INK.kraft, '#b57b43', '#e0b47c'], 0.42, 9); scraps(e.x, 1.4, e.z, 16, PAPER, 0.2, 11); puff(e.x, 0.8, e.z, 7, 0.75, 4); shake = Math.max(shake, 0.4); punch = 1; break;
         case 'crush': scraps(e.x, 0.8, e.z, 20, [INK.kraft, '#b57b43'], 0.4, 7); shake = Math.max(shake, 0.6); break;
         case 'boom': puff(e.x, 0.6, e.z, 13, 1.0, 6, true); scraps(e.x, 0.6, e.z, 9, ['#ffb03a', '#4a4642', '#ff6a13'], 0.2, 9); shake = Math.max(shake, 0.42); break;
-        case 'gate': scraps(e.x, 1.8, 0, 26, e.n < 0 ? [INK.bad, '#ffd0e0'] : [INK.good, '#e9fbff'], 0.3, 8); if (e.n < 0) shake = 0.5; else punch = 1; break;
+        case 'gate': scraps(e.x, 1.8, 0, 26, e.kind === 'perk' ? ['#ffe066', '#fff3b8'] : e.n < 0 ? [INK.bad, '#ffd0e0'] : [INK.good, '#e9fbff'], 0.3, 8); if (e.n < 0) shake = 0.5; else punch = 1; break;
         case 'rub': scraps(e.x, 0.6, e.z, 5, [INK.pink, '#ffc2cc'], 0.17, 5); break;
         case 'bossLand': shake = 0.8; puff(e.x, 0.3, e.z + 1, 12, 1.0, 6); break;
         case 'staple': shake = Math.max(shake, 0.6); puff(e.x, 0.8, e.z + 3.2, 5, 0.6, 4); break;
-        case 'bossDie': shake = 1; puff(e.x, 1.2, e.z, 26, 1.5, 9, true); scraps(e.x, 1.6, e.z, 44, [INK.stapler, INK.steel, '#39383f', '#ffe066'], 0.5, 14); break;
+        case 'bossDie': shake = 1; puff(e.x, 1.2, e.z, 26, 1.5, 9, true); scraps(e.x, 1.6, e.z, 44, [INK.stapler, INK.steel, '#39383f', '#ffe066'], 0.5, 14); scraps(e.x, 1.6, e.z, 16, ['#f6cf63', '#e0a42b', '#fff0b8'], 0.26, 12); break;
       }
     }
 
@@ -184,11 +188,11 @@
       }
       for (let i = 0; i < Math.min(s.bazooka, s.men.length); i++) { const m = s.men[(i * 3 + 1) % s.men.length]; if (!m.air) put(C.tube, m.x - 0.26, 1.28 + Math.abs(Math.sin(m.step)) * 0.1, m.z, 0.06, 0, 0, 1, 1, 1, 1); }
 
-      const hordeK = f => 1 + f.flash * 1.5;
+      const hordeK = f => 1 + f.flash * 1.5, MILD = [1, 1, 1], HARD = [0.42, 0.5, 1.5];   // a dark one takes more than one soldier with it
       for (const f of s.foes) {
         const k = hordeK(f), S = Math.sin(f.step), h = Math.abs(S) + (f.drop > 0 ? f.drop * f.drop * 20 : 0), ry = f.z > -16 ? Math.max(-0.6, Math.min(0.6, (s.x - f.x) * 0.10)) : 0;
-        if (f.type === 'pin') { const g = 0.96 + Math.min(0.30, f.max * 0.004), q = 1 - 0.20 * Math.pow(Math.max(0, 1 - h), 5); put(C.pin, f.x, h * 0.42, f.z, 0.16 + 0.14 * Math.cos(f.step), ry, S * 0.10, g * (2 - q) * 0.98, g * q, g * (2 - q) * 0.98, k); }
-        else if (f.type === 'tack') put(C.tack, f.x, 0.02 + h * 0.05, f.z, 0.10 + S * 0.06, ry, Math.cos(f.step * 0.7) * 0.10, 1.12, 1.12, 1.12, k);
+        if (f.type === 'pin') { const g = 0.96 + Math.min(0.30, f.max * 0.004), q = 1 - 0.20 * Math.pow(Math.max(0, 1 - h), 5); const m = f.bite > 1 ? HARD : MILD; put(C.pin, f.x, h * 0.42, f.z, 0.16 + 0.14 * Math.cos(f.step), ry, S * 0.10, g * (2 - q) * 0.98, g * q, g * (2 - q) * 0.98, k * m[0], k * m[1], k * m[2]); }
+        else if (f.type === 'tack') put(C.tack, f.x, 0.02 + h * 0.05, f.z, 0.10 + S * 0.06, ry, Math.cos(f.step * 0.7) * 0.10, 1.12, 1.12, 1.12, ...(f.bite > 1 ? [k * 0.62, k * 0.42, k * 0.62] : [k]));
         else put(C.clip, f.x, h * 0.22, f.z, 0.06, ry * 0.6 + S * 0.10, S * 0.10, 1.12, 1.12, 1.12, 1 + f.flash * 2.4);
       }
       const fat = Math.min(2, 1 + 0.16 * s.rounds); for (const b of s.shots) put(C.shot, b.x, 0.98, b.z, 0, 0, 0, fat, fat, 1 + (fat - 1) * 0.5, 1);
@@ -208,7 +212,7 @@
         if (!pairs.has(g.pair)) { pairs.add(g.pair); for (const x of [-5.45, 0, 5.45]) put(C.post, x, -0.2 - 5 * rise(g.up), g.z - 0.15, 0, 0.3, 0, 1, 1, 1, 1); }
         if (g.used) continue;
         let n = notes.find(n => n.id === g.id); if (!n) { n = notes.find(n => !n.id); if (!n) continue; n.id = g.id; n.m.visible = true; n.v = 0; }
-        n.n.draw(g.kind === 'add' ? (g.val >= 0 ? '+' + g.val : '\u2212' + -g.val) : g.kind === 'times' ? '\u00d7' + g.val.toFixed(1) : 'guns up', g.kind !== 'add' || g.val >= 0);
+        if (g.kind === 'perk') n.n.perk(Perks.by[g.perk]); else n.n.draw(g.kind === 'add' ? (g.val >= 0 ? '+' + g.val : '\u2212' + -g.val) : g.kind === 'times' ? '\u00d7' + g.val.toFixed(1) : 'guns up', g.kind !== 'add' || g.val >= 0);
         n.v += ((g.bump * 0.22) - n.v) * Math.min(1, dt * 14); n.m.position.set(g.x, 2.55 - 5 * rise(g.up), g.z); n.m.rotation.x = -n.v - 0.05;
       }
 
@@ -223,6 +227,8 @@
 
       wall.visible = s.eraser > 0 && !s.over; if (wall.visible) { const u = Math.min(1, s.eraser / Math.max(6, s.eraserMax)); wall.position.set(s.x, 0, -Sim.wallZ(s) + 0.1); wall.scale.set(0.78 + 0.27 * u, 0.40 + 0.75 * u, 0.6 + 0.5 * u); wall.rotation.z = -s.vx * 0.004; }
 
+      sticky.visible = Sim.worth(s, 'tape') > 0 && !s.over; if (sticky.visible) sticky.material.opacity = Math.min(1, 0.62 + Sim.worth(s, 'tape'));
+
       if (best.visible) { const z = s.dist - bestAt; best.position.set(-5.75, -0.3, z); if (z > 14) best.visible = false; }
 
       // loose things fall, bounce and fade
@@ -231,8 +237,9 @@
       for (const o of fallen) { o.t += dt; o.z += slide; o.vy -= fall * 0.8; o.y = Math.max(0, o.y + o.vy * dt); const u = Math.min(1, o.t * 3.2); put(C.men, o.x, 0.16 * u + o.y, o.z, 0, o.ry, o.d * PI / 2 * u, 0.95, 0.95, 0.95, 0.86); }
       for (const o of bits) { o.t += dt; o.vy -= fall * 0.8; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt + slide; o.rx += o.w * dt; o.ry += o.w * 0.7 * dt; if (o.y < 0.08 && o.vy < 0) { o.y = 0.08; o.vy *= -0.3; o.vx *= 0.5; o.vz *= 0.5; o.w *= 0.4; } const k = o.s * Math.min(1, (o.life - o.t) * 5); if (k > 0) put(C.bit, o.x, o.y, o.z, o.rx, o.ry, 0, k, k, k, o.r, o.g, o.b); }
       for (const o of wool) { o.t += dt; const u = o.t / o.life; o.vx *= 1 - 3.5 * dt; o.vz *= 1 - 3.5 * dt; o.vy *= 1 - 2 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt + slide; const k = o.s * Math.min(1, u * 7) * (1 - Math.pow(u, 2.4)), h = o.hot * Math.max(0, 1 - u * 2.1); if (k > 0) put(C.wool, o.x, o.y, o.z, o.t * 2, o.t, 0, k, k, k, 1.02, 0.99 - h * 0.45, 0.95 - h * 0.85); }
+      for (const o of zips) { o.t += dt; const u = Math.min(1, o.t / 0.13), v = Math.max(0, u - 0.45) / 0.55, dx = o.x2 - o.x, dz = o.z2 - o.z, L = Math.hypot(dx, dz) || 1, c = (u + v) / 2, l = Math.max(0.3, (u - v) * L); put(C.zip, o.x + dx * c, 1 + Math.sin(c * PI) * 0.7, o.z + dz * c, 0, Math.atan2(dx, dz), 0, 1, 1, l, 1); }
       const keep = (a, f) => { let w = 0; for (const o of a) if (f(o)) a[w++] = o; a.length = w; };
-      keep(loose, o => o.t < 1); keep(fallen, o => o.z < 14); keep(bits, o => o.t < o.life); keep(wool, o => o.t < o.life);
+      keep(loose, o => o.t < 1); keep(fallen, o => o.z < 14); keep(bits, o => o.t < o.life); keep(wool, o => o.t < o.life); keep(zips, o => o.t < 0.13);
 
       for (const m of crowds) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.visible = m.count > 0; }
       place(dt, s);
@@ -246,7 +253,7 @@
       set cine(v) { cine = v; }, get cine() { return cine; },
       project(x, y, z) { pv.set(x, y, z).project(cam); return { x: (pv.x + 1) / 2 * W, y: (1 - pv.y) / 2 * H, on: pv.z < 1 }; },
       setBest(d, text) { bestAt = d; best.visible = d > 60; if (best.visible) { const m = best.flag.material; if (m.map) m.map.dispose(); m.map = flag(text); m.needsUpdate = true; } },
-      clear() { loose.length = fallen.length = bits.length = wool.length = 0; shake = 0; },
+      clear() { loose.length = fallen.length = bits.length = wool.length = zips.length = 0; shake = 0; },
       kick(v) { shake = Math.max(shake, v); },
       info: () => R.info.render, renderer: R, quality: () => ({ level, ratio }),
     };

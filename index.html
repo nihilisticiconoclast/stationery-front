@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Stationery Front</title>
-<meta name="description" content="The lane shooter from the mobile adverts, minus the adverts. March a squad of toy soldiers up two rulers and choose what they shoot: push pins, parcels, sticky notes and a very cross stapler.">
+<meta name="description" content="The lane shooter from the mobile adverts, minus the adverts. March a squad of toy soldiers up two rulers, choose what they shoot, and spend the brass you earn on perks that last.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Stationery Front">
@@ -41,6 +41,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .tape.rounds{background:linear-gradient(#6d7a83,#3f4a52 12%,#37424a 82%,#56636b)}
 .tape.bazooka{background:linear-gradient(#ad7bc2,#7e4495 12%,#773e8e 82%,#935ba9)}
 .tape.eraser{background:linear-gradient(#f28ba0,#d24d68 12%,#c9455f 82%,#df6a82)}
+.tape.brass{background:linear-gradient(#d9a53a,#9c6a10 12%,#93630c 82%,#b98422)}
+.tape.perk{color:#33240a;text-shadow:none;background:linear-gradient(#fff0a8,#ffe066 12%,#fbd84f 82%,#ffe988)}
+.coin{display:inline-block;position:relative;flex:none;width:1.1em;height:1.1em;border-radius:50%;vertical-align:-.2em;background:radial-gradient(circle at 34% 28%,#fff0b8 0 6%,#f6cf63 26%,#e0a42b 62%,#b67c17 100%);box-shadow:inset 0 0 0 .09em rgba(122,80,10,.55)}
+.coin::after{content:"";position:absolute;inset:23%;background:#87580b;clip-path:polygon(50% 0,62% 35%,98% 35%,69% 57%,79% 91%,50% 70%,21% 91%,31% 57%,2% 35%,38% 35%)}
 </style>
 </head>
 <body data-mode="menu">
@@ -50,17 +54,18 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <style>
 #tags div{position:fixed;left:0;top:0;will-change:transform;pointer-events:none;font-size:13px;padding:5px 5px 4px 7px;letter-spacing:.08em}
 #tags .count{font-size:17px;padding:5px 6px 4px 8px}
-body:not([data-mode=play]) #tags,body:not([data-mode=play]) #kit,body:not([data-mode=play]) #hud,body:not([data-mode=play]) #hint{display:none}
+body:not([data-mode=play]) #tags,body:not([data-mode=play]) #kit,body:not([data-mode=play]) #hud,body:not([data-mode=play]) #hint,body:not([data-mode=play]) #field,body:not([data-mode=play]) #offer{display:none}
 body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 #hud{position:fixed;inset:0 0 auto;padding:calc(12px + var(--t)) max(12px,var(--r)) 0 max(12px,var(--l));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
 #dist{font-size:17px;margin-top:7px;text-transform:none}
+#purse{display:flex;align-items:center;gap:5px;margin:8px 0 0 2px;font:700 18px/1 var(--type);color:var(--ink);text-shadow:0 0 3px rgba(255,255,255,.85),0 0 1px #fff}#purse .coin{width:20px;height:20px}#purse.up{animation:up .4s}
 #boss{flex:1;display:flex;flex-direction:column;gap:5px;max-width:420px;margin:7px auto 0}
 #boss div{height:12px;border-radius:2px;background:rgba(51,36,26,.3);overflow:hidden}
 #boss i{display:block;height:100%;width:100%;background:var(--red)}
 #btns{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
-.brass{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#4b3107;background:radial-gradient(circle at 34% 28%,#fff0b8 0 6%,#f6cf63 26%,#e0a42b 62%,#b67c17 100%);box-shadow:0 0 0 2px rgba(122,80,10,.35) inset,0 3px 6px rgba(24,48,38,.35)}
-.brass:active{transform:translateY(1px) scale(.97)}
-.brass svg{width:22px;height:22px;fill:currentColor}
+.knob{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#4b3107;background:radial-gradient(circle at 34% 28%,#fff0b8 0 6%,#f6cf63 26%,#e0a42b 62%,#b67c17 100%);box-shadow:0 0 0 2px rgba(122,80,10,.35) inset,0 3px 6px rgba(24,48,38,.35)}
+.knob:active{transform:translateY(1px) scale(.97)}
+.knob svg{width:22px;height:22px;fill:currentColor}
 #mute .off,#mute[aria-pressed=true] .on{display:none}#mute[aria-pressed=true] .off{display:inline}
 #kit{position:fixed;left:max(12px,var(--l));bottom:calc(14px + var(--b));display:flex;flex-direction:column-reverse;gap:7px;pointer-events:none}
 .badge{position:relative;width:42px;height:42px;border-radius:50%;border:3px solid var(--paper);display:grid;place-items:center;box-shadow:0 2px 5px rgba(24,48,38,.35);background:#3f4a52}
@@ -68,6 +73,11 @@ body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 .badge canvas{width:25px;height:25px}
 .badge b{position:absolute;right:-9px;bottom:-5px;min-width:21px;padding:2px 4px 1px;border-radius:10px;background:var(--paper);font:700 14px/1.2 var(--type);text-align:center}
 .badge.up{animation:up .4s}@keyframes up{40%{transform:scale(1.35)}}
+#field{position:fixed;right:max(12px,var(--r));bottom:calc(14px + var(--b));display:flex;flex-direction:column-reverse;gap:6px;pointer-events:none}
+#field div{position:relative;width:36px;height:36px;filter:drop-shadow(0 2px 3px rgba(24,48,38,.35));animation:up .4s}#field canvas{width:36px;height:36px;display:block}
+#offer{position:fixed;left:50%;translate:-50% 0;top:calc(66px + var(--t));width:min(540px,calc(100vw - 20px));display:grid;grid-template-columns:1fr 1fr;gap:10px;pointer-events:none}
+#offer div{padding:10px 11px 11px;background:#fff1ad;box-shadow:0 2px 6px rgba(24,48,38,.28);font-size:15px;line-height:1.25;transition:transform .15s,opacity .15s;opacity:.72;transform:scale(.96)}
+#offer div.in{opacity:1;transform:none;background:#ffe680;box-shadow:0 6px 14px rgba(24,48,38,.38)}#offer b{display:block;font-size:16px;margin-bottom:3px}#offer b canvas{width:24px;height:24px;vertical-align:-7px;margin-right:6px}#offer u{text-decoration:none;font-weight:700}
 #toast{position:fixed;left:0;right:0;top:calc(max(74px,13%) + var(--t));display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
 #toast .tape{font-size:18px;padding:8px 9px 7px 12px;animation:stick 1.3s both}
 #toast .tape:nth-child(odd){rotate:-2deg}#toast .tape:nth-child(even){rotate:1.6deg}
@@ -78,14 +88,16 @@ body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 <div id="tags"></div>
 <div id="hurt"></div>
 <div id="hud">
-  <span class="tape" id="dist">0.00 m</span>
+  <div><span class="tape" id="dist">0.00 m</span><p id="purse"><i class="coin"></i><span id="purse-n">0</span></p></div>
   <div id="boss" hidden><span><span class="tape red">Stapler</span></span><div><i id="boss-fill"></i></div></div>
   <div id="btns">
-    <button class="brass" id="mute" aria-pressed="false" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-    <button class="brass" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <button class="knob" id="mute" aria-pressed="false" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button class="knob" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
   </div>
 </div>
 <div id="kit"></div>
+<div id="field"></div>
+<div id="offer" hidden></div>
 <div id="toast" aria-live="polite"></div>
 <div id="hint" hidden></div>
 
@@ -102,7 +114,11 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 #start>div{display:flex;flex-direction:column;align-items:center}
 .sticky{position:relative;width:176px;height:128px;background:linear-gradient(170deg,#f5d44e,#ffe572 22%,#ffe066 70%,#fbd84f);font:44px/1 var(--marker);color:#3a2408;rotate:-3deg;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 14px 16px -8px rgba(24,48,38,.45);border-bottom-right-radius:46px 10px;transition:transform .12s}
 .sticky:hover{transform:translateY(-3px) rotate(1deg)}.sticky:active{transform:translateY(2px) scale(.98)}
-.how{margin-top:16px}#start-best{margin-top:8px;font-weight:700;color:var(--ink)}#start-best:empty{display:none}.link{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
+.notes{display:flex;align-items:flex-end;justify-content:center;gap:14px}
+.sticky.blue{width:112px;height:88px;font-size:27px;rotate:2.6deg;color:#0d3b4a;background:linear-gradient(170deg,#6fc7d6,#9be4ef 22%,#8fdfeb 70%,#79d0de);border-bottom-right-radius:30px 8px}
+.sticky .left{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:5px;font:700 17px/1 var(--type)}
+.sticky .can{position:absolute;right:-9px;top:-9px;min-width:26px;height:26px;padding:5px 6px 0;border-radius:13px;background:var(--red);color:#fff;font:700 16px/1 var(--type)}
+.how{margin-top:16px}#start-best{margin-top:8px;font-weight:700;color:var(--ink)}#start-best:empty,#back-pay:empty{display:none}#back-pay{font-weight:700;margin-top:2px;text-align:center}.link{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
 .mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
 #loading{position:fixed;left:0;right:0;bottom:22%;text-align:center;font-size:17px;padding:0 24px}.ready #loading{display:none}body:not(.ready) .sticky,body:not(.ready) .how{visibility:hidden}
 @media(min-aspect-ratio:1/1){#start{flex-direction:row;align-items:flex-end;padding-inline:max(clamp(24px,5vw,80px),var(--l)) max(clamp(24px,5vw,80px),var(--r))}#start>div:first-child{align-self:flex-start;align-items:flex-start}h1{align-items:flex-start}h1 .tape{font-size:clamp(30px,5.2vw,74px)}}
@@ -113,9 +129,10 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
     <p class="slip">Toy soldiers v. the desk drawer</p>
   </div>
   <div>
-    <button class="sticky" id="go">March</button>
+    <div class="notes"><button class="sticky" id="go">March</button><button class="sticky blue to-perks">Perks</button></div>
     <p class="slip how"><span class="touch">Drag to steer.</span><span class="mouse">Steer with the mouse or arrow keys.</span> They shoot.</p>
     <p id="start-best"></p>
+    <p id="back-pay"></p>
     <button class="link share">Share this game</button>
   </div>
 </section>
@@ -131,7 +148,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 #end-dist{font:clamp(60px,17vw,92px)/1 "Saira Stencil One",Impact,sans-serif;margin:8px 0 2px}
 #end-best{font-size:16px;color:var(--soft);font-weight:700}
 .stats{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 10px;font-size:16px}.stats b{font-size:19px}
-#chart{height:132px;margin:0 -4px}#chart svg{display:block;overflow:visible}
+#chart{margin:0 -4px}#chart svg{display:block;overflow:visible}
 #chart text{font:700 13px var(--type);fill:var(--ink)}#chart .nums text{text-anchor:middle;font:700 14px "Barlow Condensed",sans-serif}
 #chart .peak,#chart .worst{text-anchor:middle;paint-order:stroke;stroke:#f1d9a0;stroke-width:4px;stroke-linejoin:round}#chart .worst{fill:#b3231a}
 #chart .area{fill:#5d9f49;opacity:.55}#chart .line{fill:none;stroke:#2f6b22;stroke-width:2.4;stroke-linejoin:round}
@@ -139,10 +156,11 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 #chart .boss path{stroke:var(--red);stroke-width:1.6;stroke-dasharray:4 3}#chart .boss text{fill:var(--red);text-anchor:middle}
 #chart .loot circle{fill:var(--note);stroke:var(--ink);stroke-width:1.4}
 .key{font-size:14px;color:var(--soft);margin-top:6px}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--note);border:1.5px solid var(--ink);margin-right:5px}
-.folder .sticky{display:block;margin:16px auto 0;width:158px;height:100px;font-size:36px}
-#over{touch-action:pan-y}#paused p{font-size:18px;padding:18px 26px}#paused .sticky{margin:18px auto 0;display:block}#restart{display:block;margin:26px auto 0;min-height:44px}
-@media(min-aspect-ratio:1/1){.folder .sticky{position:absolute;right:30px;top:26px;margin:0}}
-@media(max-height:640px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}.folder .sticky{height:80px;font-size:30px}}
+.folder .notes{margin-top:14px}.folder .sticky{width:158px;height:96px;font-size:36px}.folder .sticky.blue{width:116px;height:80px;font-size:25px}
+#end-brass{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:15px;color:var(--soft);margin:2px 0 10px}#end-brass b{font-size:22px;color:var(--ink)}#end-brass .coin{width:21px;height:21px;margin-right:6px;vertical-align:-.13em}#end-new{font-size:15px;font-weight:700;margin:-4px 0 10px}#end-new:empty{display:none}
+#over{touch-action:pan-y}#paused p{font-size:18px;padding:18px 26px}#paused .sticky{margin:18px auto 0;display:block}#quit{display:block;margin:26px auto 0;min-height:44px}
+@media(min-aspect-ratio:1/1){.folder{width:min(780px,100%)}.folder .notes{position:absolute;right:28px;top:66px;margin:0}}
+@media(max-height:700px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}#end-brass{margin-bottom:6px}.folder .notes{margin-top:8px}.folder .sticky{height:78px;font-size:30px}.folder .sticky.blue{height:68px;font-size:22px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#toast .tape{animation:none}}
 </style>
 <section id="over">
@@ -151,21 +169,63 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
     <h2 id="end-title">Overrun</h2>
     <p id="end-dist">0.00 m</p>
     <p id="end-best"></p>
-    <p class="stats"><span><b id="end-kills">0</b> enemies dealt with</span><span><b id="end-open">0</b> parcels opened</span><span><b id="end-peak">0</b> soldiers at your peak</span></p>
+    <p class="stats"><span><b id="end-kills">0</b> enemies dealt with</span><span><b id="end-open">0</b> parcels opened</span></p>
+    <p id="end-brass"></p>
+    <p id="end-new"></p>
     <div id="chart"></div>
-    <p class="key"><i></i>an upgrade or recruits. Height is the size of your squad.</p>
-    <button class="sticky" id="again">Again</button>
+    <p class="key"><i></i>a pick-up. Height: squad size.</p>
+    <div class="notes"><button class="sticky" id="again">Again</button><button class="sticky blue to-perks">Perks</button></div>
   </div>
 </section>
-<section id="paused"><div><p class="slip">Everyone hold still.</p><button class="sticky" id="resume">March</button><button class="slip" id="restart">Start again from 0 m</button></div></section>
+<section id="paused"><div><p class="slip">Everyone hold still.</p><button class="sticky" id="resume">March</button><button class="slip" id="quit">End this run</button></div></section>
+
+<style>
+/* Perks are punch cards laid out on the cutting mat. Each level you buy is a hole, and you see the mat through it. */
+body[data-mode=perks] #perks{display:block}
+#perks{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--mat);-webkit-overflow-scrolling:touch}
+#desk{min-height:100%;display:flex;flex-direction:column;align-items:center;padding:0 max(14px,var(--r)) 0 max(14px,var(--l));background-color:var(--mat);background-image:linear-gradient(rgba(207,234,219,.32) 2px,transparent 2px),linear-gradient(90deg,rgba(207,234,219,.32) 2px,transparent 2px),linear-gradient(rgba(207,234,219,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(207,234,219,.12) 1px,transparent 1px);background-size:120px 120px,120px 120px,24px 24px,24px 24px}
+#desk>*{width:min(1160px,100%)}
+#perks header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;width:100%;padding:calc(12px + var(--t)) max(0px,calc(50% - 580px)) 14px;background:linear-gradient(var(--mat) 72%,rgba(77,145,128,0))}
+#perks h2{font-weight:400;display:flex}#perks h2 .tape{font-size:23px;padding:9px 9px 7px 13px}
+#wallet{margin-left:auto;display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 9px;border-radius:22px;background:var(--paper);font:700 23px/1 var(--type);box-shadow:0 2px 5px rgba(24,48,38,.35)}#wallet .coin{width:27px;height:27px}#wallet span{padding-top:3px}
+#wallet.up{animation:up .35s}#wallet.short{animation:short .36s}@keyframes short{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+#perks .slip{text-align:left;font-size:15px;margin-bottom:14px;rotate:-.3deg}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}#cards>div{display:grid;filter:drop-shadow(0 2px 3px rgba(20,52,43,.4))}
+.card{display:grid;grid-template-columns:46px 1fr auto;grid-template-rows:auto 1fr auto;gap:3px 12px;align-items:start;text-align:left;padding:12px 15px 13px 13px;background:linear-gradient(168deg,#fbeecb,#f6e2b1 60%,#efd69d);clip-path:polygon(0 0,calc(100% - 17px) 0,100% 17px,100% 100%,0 100%);transition:transform .1s}
+.card:active{transform:scale(.985)}.card:focus-visible{outline-offset:-5px}
+.card>canvas{grid-row:1/4;width:46px;height:46px}
+.card .name{font-size:18px;font-weight:700;line-height:1.2;padding-top:4px}
+.card .price{display:flex;align-items:center;gap:5px;font:700 18px/1 var(--type);padding:7px 10px 5px 7px;color:var(--soft)}
+.card.can .price{color:#fff;background:#3b7f2c;border-radius:4px;box-shadow:0 1px 3px rgba(24,48,38,.4)}
+.card .say{grid-column:2/4;font-size:15px;line-height:1.3}.card .say s{text-decoration:none;color:var(--soft)}.card .say b{font-size:17px}
+.holes{grid-column:2/4;display:flex;gap:9px;margin-top:9px}
+.holes i{position:relative;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(109,82,56,.55)}
+.holes i.out{background:var(--mat);box-shadow:inset 0 2.5px 3px rgba(9,44,35,.75),0 1px 0 rgba(255,255,255,.75)}
+.card.hit{animation:thump .3s}@keyframes thump{30%{transform:translateY(4px) scale(.98)}}
+.holes i.new::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#eef3f4,#9aa6aa 60%,#6f7c81);animation:press .26s both}@keyframes press{0%{transform:translateY(-34px) scale(1.3);opacity:0}40%,60%{transform:none;opacity:1}100%{transform:translateY(-30px) scale(1.2);opacity:0}}
+.holes i.new::after{content:"";position:absolute;inset:0;border-radius:50%;background:#f6e2b1;box-shadow:0 1px 2px rgba(24,48,38,.5);animation:chad .75s .1s both cubic-bezier(.4,0,.9,.6)}@keyframes chad{25%{transform:translate(9px,-16px) rotate(60deg)}100%{transform:translate(26px,90px) rotate(300deg)}}
+#perks .link{display:block;color:#fff;text-align:center;margin:14px 0 6px;width:auto}
+#perks footer{position:sticky;bottom:0;width:100%;display:flex;justify-content:center;padding:20px 0 calc(16px + var(--b));margin-top:auto;background:linear-gradient(rgba(77,145,128,0),var(--mat) 46%);pointer-events:none}#perks footer .sticky{pointer-events:auto;width:158px;height:84px;font-size:33px}
+</style>
+<section id="perks">
+  <div id="desk">
+    <header><h2><span class="tape">Perks</span></h2><p id="wallet" aria-live="polite"><i class="coin"></i><span id="wallet-n">0</span></p><button class="knob" id="perks-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></button></header>
+    <p class="slip">Brass buys perks, and you keep them for good. You earn it by marching, by jamming staplers and from parcels.</p>
+    <div id="cards"></div>
+    <p class="slip" id="to-find" style="margin:14px 0 0"></p>
+    <button class="link" id="refund"></button>
+    <footer><button class="sticky" id="perks-go">March</button></footer>
+  </div>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://unpkg.com/three@0.159.0/build/three.min.js"><\/script>')</script>
 <!-- raise v when these change, so phones fetch the new ones straight away -->
-<script src="sim.js?v=2"></script>
-<script src="toys.js?v=2"></script>
-<script src="scene.js?v=2"></script>
-<script src="sound.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="sim.js?v=3"></script>
+<script src="perks.js?v=3"></script>
+<script src="toys.js?v=3"></script>
+<script src="scene.js?v=3"></script>
+<script src="sound.js?v=3"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

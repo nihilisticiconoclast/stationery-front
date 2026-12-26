@@ -53,6 +53,12 @@
     staple: [100, t => { noise(t, 0.05, 'highpass', 1500, 0.8, 0.4); tone(t, 160, 60, 0.12, 'square', 0.18); noise(t + 0.06, 0.07, 'bandpass', 2600, 2, 0.24); }],
     bossDie: [500, t => { noise(t, 0.9, 'lowpass', 1400, 0.7, 0.55, 60); tone(t, 140, 28, 0.9, 'sine', 0.5); [392, 523, 659, 784, 1047].forEach((f, i) => tone(t + 0.35 + i * 0.09, f, 0, 0.32, 'triangle', 0.14)); }],
     over: [500, t => { for (let i = 0; i < 14; i++) noise(t + i * (0.05 + i * 0.006), 0.07, 'bandpass', 1500 - i * 50, 0.9, 0.17); [330, 294, 262, 196].forEach((f, i) => tone(t + 0.35 + i * 0.2, f, 0, 0.36, 'triangle', 0.14)); }],
+    coin: [70, t => { [1568, 2093, 2637].forEach((f, i) => { tone(t + i * 0.055, f, 0, 0.22, 'sine', 0.075); tone(t + i * 0.055, f * 2.76, 0, 0.07, 'sine', 0.03); }); }],
+    ping: [45, t => tone(t, R(300, 380), R(760, 980), 0.09, 'triangle', 0.07)],
+    glue: [400, t => { noise(t, 0.5, 'lowpass', 300, 2, 0.5, 1500); tone(t, 70, 180, 0.35, 'sine', 0.35); [392, 494, 587, 784].forEach((f, i) => tone(t + 0.3 + i * 0.08, f, 0, 0.3, 'triangle', 0.13)); }],
+    perk: [300, t => [587, 740, 880, 1175].forEach((f, i) => tone(t + i * 0.075, f, 0, 0.24, 'triangle', 0.13))],
+    chunk: [60, t => { noise(t, 0.06, 'lowpass', 900, 1, 0.5, 200); tone(t, 150, 62, 0.10, 'square', 0.16); noise(t + 0.10, 0.05, 'bandpass', 2300, 1.6, 0.22); tone(t + 0.10, 420, 260, 0.05, 'triangle', 0.10); [784, 1175].forEach((f, i) => tone(t + 0.2 + i * 0.07, f, 0, 0.18, 'triangle', 0.09)); }],
+    nope: [120, t => { tone(t, 190, 150, 0.09, 'square', 0.06); tone(t + 0.11, 170, 130, 0.11, 'square', 0.06); }],
     ui: [40, t => { noise(t, 0.03, 'highpass', 2200, 0.8, 0.14); tone(t, 700, 500, 0.05, 'triangle', 0.08); }],
   };
 

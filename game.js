@@ -1,14 +1,15 @@
 /* game.js: ties the rules, the drawing and the sound to your thumb, and runs the screens. */
 (function (root) {
   'use strict';
-  const $ = id => document.getElementById(id), Sim = root.Sim, Sound = root.Sound;
+  const $ = id => document.getElementById(id), Sim = root.Sim, Perks = root.Perks, Sound = root.Sound;
   const store = { get(k, d) { try { const v = localStorage.getItem('stationery-front-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('stationery-front-' + k, JSON.stringify(v)); } catch (e) { /* private window: fine without */ } } };
   const metres = cm => (cm / 100).toFixed(2) + ' m';
-  const NAMES = { recruits: 'soldiers', rapid: 'Rapid fire', rounds: 'Heavy rounds', bazooka: 'Bazooka', eraser: 'Eraser wall', guns: 'Guns up' };
-  const SHORT = { recruits: n => '+' + n, rapid: () => 'Rapid', rounds: () => 'Heavy', bazooka: () => 'Bazooka', eraser: () => 'Eraser' };
-  const ENDS = { pin: 'Overrun by push pins', tack: 'Overrun by drawing pins', clip: 'Flattened by a bulldog clip', stapler: 'Stapled', parcel: 'Flattened by an unopened parcel', note: 'Lost to a sticky note' };
+  const NAMES = { recruits: 'soldiers', rapid: 'Rapid fire', rounds: 'Heavy rounds', bazooka: 'Bazooka', eraser: 'Eraser wall', brass: 'brass', guns: 'Guns up' };
+  const SHORT = { recruits: n => '+' + n, rapid: () => 'Rapid', rounds: () => 'Heavy', bazooka: () => 'Bazooka', eraser: () => 'Eraser', brass: n => 'Brass ' + n };
+  const ENDS = { pin: 'Overrun by push pins', tack: 'Overrun by drawing pins', clip: 'Flattened by a bulldog clip', stapler: 'Stapled', parcel: 'Flattened by an unopened parcel', note: 'Lost to a sticky note', quit: 'Called it a day' };
 
   let view, s, mode = 'menu', prev = 0, pain = 0, slowmo = 1, best = store.get('best', 0), told = store.get('told', {}), calm = false;
+  let career = Perks.tidy(store.get('career', null)), came = 'menu';       // what you keep between runs, and where you opened the perks from
 
   // ------------------------------------------------------------------ steering
   let grab = null, keys = 0;
@@ -29,10 +30,10 @@
     Sound.march(m === 'play');
   }
   function begin() {
-    Sound.wake(); s = Sim.create(); view.clear(); slowmo = 1; pain = 0; grab = null; view.setBest(best, metres(best)); shown = {}; $('kit').textContent = ''; $('toast').textContent = ''; say(''); show('play');
+    Sound.wake(); s = Sim.create(undefined, career); view.clear(); slowmo = 1; pain = 0; grab = null; view.setBest(best, metres(best)); shown = {}; $('kit').textContent = $('field').textContent = ''; offered = null; $('offer').hidden = true; $('purse').hidden = false; $('back-pay').textContent = ''; $('toast').textContent = ''; say(''); show('play');
   }
   function demo() {                                // the start screen plays itself, a little way into a good run
-    s = Sim.create(4); s.wave = 6; s.dist = 212; s.nextWave = 213; Sim.recruit(s, 17); s.rapid = 2; s.rounds = 1; s.bazooka = 1;
+    s = Sim.create(4); s.wave = 6; s.dist = 212; s.nextWave = 213; Sim.recruit(s, 17); s.banked = true; s.rapid = 2; s.rounds = 1; s.bazooka = 1;
     for (let i = 0; i < 160; i++) { pilot(); Sim.step(s, 1 / 40); }
   }
   let pilotT = 0;
@@ -43,14 +44,93 @@
     let l = Sim.laneOf(s.x); if (s.boss && s.boss.mode === 'aim') l = 1 - s.boss.lane; else if (g) l = g.lane; else if (near[w] > -24) l = w; else if (p) l = p.lane; else if (near[w] > -90) l = w;
     s.tx = Sim.laneX(l);
   }
+  // Brass is yours the moment you earn it. `stash` notes down how much this run has made so far, in case the
+  // phone closes the page before the end. `bank` pays it in when the run is over.
+  function stash() { if (!s.banked) store.set('unbanked', Sim.haul(s)); }
+  function bank() {
+    if (s.banked) return 0;
+    const got = Sim.haul(s); s.banked = true; Perks.bank(career, got); store.set('career', career); store.set('unbanked', 0); return got;
+  }
+  function backPay() {                             // brass owed when the page opens
+    const owed = store.get('unbanked', 0), first = !store.get('career', null), past = first ? Math.min(40, Math.floor(best / 100)) : 0;
+    if (Number.isFinite(owed) && owed > 0) { Perks.bank(career, Math.floor(owed)); store.set('unbanked', 0); $('back-pay').textContent = `Your last run was cut short, but its ${Math.floor(owed)} brass is safe.`; }
+    if (past > 0) { career.brass += past; $('back-pay').textContent = `Back pay for your best march: ${past} brass.`; }
+    store.set('career', career);
+  }
+
   function finish() {
+    if (s.banked) return;
+    const got = bank(); if (!s.over) s.endedBy = 'quit';
     const d = s.dist, record = d > best && d > 30; if (record) { best = d; store.set('best', Math.round(d)); }
     $('end-title').textContent = ENDS[s.endedBy] || 'Overrun';
     $('end-dist').textContent = metres(d);
     $('end-best').textContent = record ? 'Your furthest yet' : 'Your best is ' + metres(best);
-    $('end-kills').textContent = s.kills.toLocaleString('en-GB'); $('end-open').textContent = s.opened; $('end-peak').textContent = s.peak;
+    $('end-kills').textContent = s.kills.toLocaleString('en-GB'); $('end-open').textContent = s.opened;
+    const far = Math.floor(d / 100), jams = s.fromBosses, found = s.brass - jams, extra = got - far - s.brass;
+    const parts = [[far, 'for the distance'], [jams, 'for staplers'], [found, 'from parcels'], [extra, 'from polish']].filter(p => p[0] > 0).map(p => p.join(' '));
+    $('end-brass').innerHTML = `<span><i class="coin"></i><b>+${got}</b> brass</span>` + (parts.length > 1 ? `<span>${parts.join(', ')}</span>` : '');
+    const fresh = (s.fresh || []).map(id => Perks.by[id].name); $('end-new').textContent = fresh.length ? `Now on sale: ${fresh.length > 1 ? fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1] : fresh[0]}.` : '';
+    nudge();
     show('over'); chart();
   }
+  // ------------------------------------------------------------------ perks
+  const pic = (id, size) => root.Toys.badge(id, Perks.by[id].hex, size);
+  const coins = n => n.toLocaleString('en-GB');
+  function nudge() {                               // the blue notes: how much brass you have, and how many perks it would buy
+    const can = Perks.LIST.filter(p => Perks.canBuy(career, p.id)).length;
+    document.querySelectorAll('.to-perks').forEach(b => { b.innerHTML = `Perks<span class="left"><i class="coin"></i>${coins(career.brass)}</span>` + (can ? `<span class="can">${can}</span>` : ''); b.setAttribute('aria-label', `Perks. You have ${career.brass} brass${can ? ', enough for any one of ' + can : ''}.`); });
+  }
+  function openPerks() { Sound.wake(); Sound.play({ k: 'ui' }); came = mode; cards(); show('perks'); $('perks').scrollTop = 0; }
+  function closePerks() { Sound.play({ k: 'ui' }); nudge(); prev = 0; show(came); if (came === 'over') chart(); }
+  function cards(hit) {
+    $('wallet-n').textContent = coins(career.brass); const box = $('cards');
+    for (const p of Perks.LIST) {
+      let el = $('card-' + p.id); if (!Perks.onSale(career, p.id)) { if (el) el.parentNode.remove(); continue; }
+      const l = Perks.level(career, p.id), top = p.cost.length, cost = Perks.price(career, p.id), can = Perks.canBuy(career, p.id), w = Perks.words(p.id, Math.min(top, l + 1), l < top ? l : 0);
+      if (!el) { el = document.createElement('button'); el.id = 'card-' + p.id; el.append(pic(p.id, 138), document.createElement('span'), document.createElement('span'), document.createElement('span'), document.createElement('span')); el.onclick = () => buy(p.id); const d = document.createElement('div'); d.append(el); box.append(d); }
+      const [, name, price, say, holes] = el.children; el.className = 'card' + (can ? ' can' : '');
+      name.className = 'name'; name.textContent = p.name;
+      price.className = 'price'; price.innerHTML = cost ? `<i class="coin"></i>${cost}` : 'Full';
+      say.className = 'say'; say.innerHTML = `${w[0]}${w[1] ? `<s>${w[1]}</s> \u2192 ` : ''}${w[2] ? `<b>${w[2]}</b>` : ''}${w[3]}`;
+      holes.className = 'holes'; holes.innerHTML = p.cost.map((c, i) => `<i class="${i < l ? 'out' : ''}${hit === p.id && i === l - 1 ? ' new' : ''}"></i>`).join('');
+      el.setAttribute('aria-label', `${p.name}. ${w.join(' ').replace(/ +/g, ' ')} Level ${l} of ${top}. ${cost ? cost + ' brass' : 'You have all of it'}.`);
+      if (hit === p.id) { void el.offsetWidth; el.classList.add('hit'); }
+    }
+    const hid = Perks.LIST.filter(p => !Perks.onSale(career, p.id)).length; $('to-find').hidden = !hid;
+    $('to-find').textContent = `${hid} more to find. Pick one up after a stapler and it goes on sale here.`;
+    $('refund').hidden = !Perks.spent(career); $('refund').textContent = 'Hand them all back for a full refund'; sure = 0;
+  }
+  function again(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+  function buy(id) {
+    const cost = Perks.price(career, id); if (!cost) return;
+    if (Perks.buy(career, id)) { store.set('career', career); Sound.play({ k: 'chunk' }); if (navigator.vibrate) try { navigator.vibrate(24); } catch (x) { /* not allowed here */ } cards(id); again($('wallet'), 'up'); }
+    else { Sound.play({ k: 'nope' }); again($('wallet'), 'short'); const t = $('card-' + id).children[2]; t.textContent = `${cost - career.brass} short`; setTimeout(() => { if (mode === 'perks') cards(); }, 1100); }
+  }
+  let sure = 0;
+  function refund() {
+    if (!sure) { sure = 1; $('refund').textContent = `Sure? You'd get ${coins(Perks.spent(career))} brass back and start with nothing`; return; }
+    Perks.refund(career); store.set('career', career); Sound.play({ k: 'coin' }); cards(); again($('wallet'), 'up');
+  }
+
+  // Two perks on offer after a stapler: a slip for each, and the one you're lined up with stands out.
+  let offered = null;
+  function offers() {
+    const two = s.gates.filter(g => g.kind === 'perk' && !g.used), box = $('offer');
+    if (two.length < 2 || (s.boss && s.boss.t < 1.1)) { if (offered && two.length < 2) { box.hidden = true; $('purse').hidden = false; offered = null; } return; }
+    if (offered !== two[0].pair) {
+      offered = two[0].pair; box.textContent = ''; say('');
+      for (const g of two.slice().sort((a, b) => a.lane - b.lane)) {
+        const d = document.createElement('div'), b = document.createElement('b'), p = Perks.by[g.perk], l = s.perk[g.perk] || 0, w = Perks.words(g.perk, l + (p.cost.length > 1 ? Sim.TUNE.field : 1));
+        b.append(pic(g.perk, 72), p.name); d.append(b, w[0]); const n = document.createElement('u'); n.textContent = w[2]; d.append(n, w[3]); box.append(d);
+      }
+      box.hidden = false; $('purse').hidden = true;
+    }
+    const l = Sim.laneOf(s.x); [...box.children].forEach((d, i) => d.classList.toggle('in', i === l));
+  }
+  function carry(id) {                             // perks picked up on this run, bottom right
+    let el = $('field-' + id); if (!el) { el = document.createElement('div'); el.id = 'field-' + id; el.title = Perks.by[id].name; el.append(pic(id, 108)); $('field').append(el); } else { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+  }
+
   function pause(v) { if (v && mode === 'play') { show('paused'); Sound.sleep(); } else if (!v && mode === 'paused') { Sound.wake(); show('play'); prev = 0; } }
   function mute() { Sound.on = !Sound.on; store.set('sound', Sound.on); $('mute').setAttribute('aria-pressed', String(!Sound.on)); $('mute').setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on'); }
 
@@ -64,7 +144,7 @@
 
   // Squad size along the ruler, so you can see where it went wrong.
   function chart() {
-    const el = $('chart'), W = el.clientWidth || 320, H = 132, L = s.log.concat([[s.dist, 0]]), far = Math.max(60, s.dist), top = Math.max(8, s.peak), base = H - 30, X = d => 6 + d / far * (W - 12), Y = n => base - n / top * (base - 34);
+    const el = $('chart'), W = el.clientWidth || 320, H = innerHeight < 620 ? 104 : 132, L = s.log.concat([[s.dist, 0]]), far = Math.max(60, s.dist), top = Math.max(8, s.peak), base = H - 30, X = d => 6 + d / far * (W - 12), Y = n => base - n / top * (base - 34);
     let worst = 0, wi = 0; for (let i = 0; i < L.length; i++) { let j = i; while (j > 0 && L[i][0] - L[j - 1][0] < 45) j--; const drop = L[j][1] - L[i][1]; if (drop > worst) { worst = drop; wi = i; } }
     const step = far > 2600 ? 500 : far > 1200 ? 200 : far > 500 ? 100 : 50; let t = '';
     for (let d = 0; d <= far; d += step / 10) t += `<path d="M${X(d).toFixed(1)} ${base}v${d % step ? (Math.round(d / step * 10) % 5 ? 4 : 7) : 11}"/>`;
@@ -103,6 +183,8 @@
     for (const f of s.foes) if (f.type === 'clip' && f.z > -45 && f.z < 2 && n < 12) tagAt(n++, f.x, 2.7, f.z, String(Math.ceil(f.hp)), 'tape tag foe');
     for (let i = n; i < tags.length; i++) tags[i].hidden = true;
     $('dist').textContent = metres(s.dist);
+    const h = Sim.haul(s); if (shown.haul !== h) { $('purse-n').textContent = h; if (h > (shown.haul || 0) + 1) again($('purse'), 'up'); shown.haul = h; }
+    offers();
     const B = s.boss, bar = $('boss'); bar.hidden = !B || B.mode === 'dead' || B.mode === 'leave'; if (B) $('boss-fill').style.width = (100 * B.hp / B.max).toFixed(1) + '%';
     kit();
   }
@@ -111,22 +193,26 @@
     for (const e of ev) {
       Sound.play(e);
       if (mode !== 'play') continue;
-      if (e.k === 'open') toast(e.kind === 'recruits' ? (e.n ? '+' + e.n + ' soldiers' : 'Squad full') : NAMES[e.kind], e.kind);
+      if (e.k === 'open' && e.kind === 'brass') { toast('+' + e.n + ' brass', 'brass'); Sound.play({ k: 'coin' }); }
+      else if (e.k === 'open') toast(e.kind === 'recruits' ? (e.n ? '+' + e.n + ' soldiers' : 'Squad full') : NAMES[e.kind], e.kind);
+      else if (e.k === 'gate' && e.kind === 'perk') { toast(Perks.by[e.perk].name, 'perk'); carry(e.perk); Sound.play({ k: 'perk' }); if (Perks.find(career, e.perk)) (s.fresh = s.fresh || []).push(e.perk); store.set('career', career); hint('field', 'That one lasts for this run. It\u2019s on sale now too, so you can have it for good.'); }
+      else if (e.k === 'glue') { toast('Stuck back together', 'recruits'); slowmo = 0.25; }
       else if (e.k === 'gate') toast(e.kind === 'guns' ? 'Guns up' : e.n < 0 ? '\u2212' + -e.n + ' soldiers' : e.n ? '+' + e.n + ' soldiers' : 'Squad full', e.n < 0 ? 'red' : 'recruits');
       else if (e.k === 'manDown') { pain = Math.min(1, pain + 0.4); if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) { /* not allowed here */ } }
-      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shots go through sticky notes and raise the number. Then walk through it.'); if (e.n === 3) hint('pick', 'Two parcels, one behind the other. Take one, or be quick and take both.'); }
+      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shots go through sticky notes and raise the number. Then walk through it.'); if (s.parcels.some(p => p.kind === 'brass')) hint('brass', 'Brass is no use on this run, but it buys perks that last.'); if (e.n === 3) hint('pick', 'Two parcels, one behind the other. Take one, or be quick and take both.'); }
       else if (e.k === 'bossIn') { toast('Stapler!', 'red'); }
       else if (e.k === 'aim') hint('aim', 'Red ink: staples are coming down that lane. Move!');
-      else if (e.k === 'bossDie') toast('Stapler jammed', 'recruits');
+      else if (e.k === 'bossDie') { toast('Stapler jammed', 'recruits'); toast('+' + e.n + ' brass', 'brass'); stash(); }
       else if (e.k === 'bossEmpty') toast('Out of staples');
       else if (e.k === 'promote') hint('rank', 'The ruler is full, so recruits now turn soldiers bronze. A bronze one counts as two.');
-      else if (e.k === 'over') { slowmo = 0.3; setTimeout(finish, 1500); }
+      else if (e.k === 'over') { const run = s; slowmo = 0.3; setTimeout(() => { if (run === s) finish(); }, 1500); }
     }
   }
 
   // ------------------------------------------------------------------ the loop
   function tick(dt) {                              // dt in seconds
-    if (mode === 'paused') return;
+    if (mode === 'paused' || mode === 'perks') return;
+    if (slowmo < 1 && !s.over) slowmo = Math.min(1, slowmo + dt * 0.8);
     if (mode === 'menu') { pilot(); if (s.over) demo(); }
     if (keys && mode === 'play') s.tx = Math.max(-Sim.EDGE, Math.min(Sim.EDGE, s.tx + keys * 19 * dt));
     if (mode !== 'over') {
@@ -141,7 +227,7 @@
     requestAnimationFrame(frame);
     if (root.__held) return;                       // tests step the clock themselves
     const ms = prev ? now - prev : 16; prev = now; const dt = Math.min(0.05, ms / 1000);
-    tick(dt); if (mode !== 'paused') { view.draw(s, mode === 'over' ? dt : dt * slowmo); if (mode === 'play') words(); view.pace(ms); }
+    tick(dt); if (mode !== 'paused' && mode !== 'perks') { view.draw(s, mode === 'over' ? dt : dt * slowmo); if (mode === 'play') words(); view.pace(ms); }
   }
 
   function start() {
@@ -150,18 +236,19 @@
     calm = matchMedia('(prefers-reduced-motion: reduce)').matches; view.calm = calm;
     Sound.on = store.get('sound', true); if (!Sound.on) { $('mute').setAttribute('aria-pressed', 'true'); $('mute').setAttribute('aria-label', 'Turn sound on'); }
     if (best > 0) $('start-best').textContent = 'Your best: ' + metres(best);
+    backPay(); nudge();
     addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a') keys = -1; else if (k === 'arrowright' || k === 'd') keys = 1; else if (k === 'm') mute(); else if (k === 'p' || k === 'escape') pause(mode === 'play'); else if ((k === ' ' || k === 'enter') && (mode === 'menu' || mode === 'over') && e.target.tagName !== 'BUTTON') begin(); else return; e.preventDefault(); });
+    addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a') keys = -1; else if (k === 'arrowright' || k === 'd') keys = 1; else if (k === 'm') mute(); else if (k === 'escape' && mode === 'perks') closePerks(); else if (k === 'p' || k === 'escape') pause(mode === 'play'); else if ((k === ' ' || k === 'enter') && (mode === 'menu' || mode === 'over') && e.target.tagName !== 'BUTTON') begin(); else return; e.preventDefault(); });
     addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((keys < 0 && (k === 'arrowleft' || k === 'a')) || (keys > 0 && (k === 'arrowright' || k === 'd'))) { keys = 0; if (s) s.tx = s.x; } });
-    $('go').onclick = $('again').onclick = begin; $('pause').onclick = () => { Sound.play({ k: 'ui' }); pause(mode === 'play'); }; $('resume').onclick = () => pause(false); $('mute').onclick = () => { Sound.wake(); mute(); Sound.play({ k: 'ui' }); };
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); prev = 0; } }); addEventListener('contextmenu', e => e.preventDefault());
+    $('go').onclick = $('again').onclick = $('perks-go').onclick = begin; document.querySelectorAll('.to-perks').forEach(b => { b.onclick = openPerks; }); $('perks-close').onclick = closePerks; $('refund').onclick = refund; $('pause').onclick = () => { Sound.play({ k: 'ui' }); pause(mode === 'play'); }; $('resume').onclick = () => pause(false); $('mute').onclick = () => { Sound.wake(); mute(); Sound.play({ k: 'ui' }); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stash(); pause(true); prev = 0; } }); addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('resize', () => { if (mode === 'over') chart(); });
-    $('restart').onclick = begin;
+    $('quit').onclick = () => { Sound.wake(); finish(); };
     document.addEventListener('touchmove', e => { if (mode === 'play') e.preventDefault(); }, { passive: false });
     document.querySelectorAll('.share').forEach(b => { b.onclick = share; });
     demo(); show('menu');
     document.body.classList.add('ready'); requestAnimationFrame(frame);
-    root.game = { get s() { return s; }, get mode() { return mode; }, view, tick, begin, finish, step(dt, blind) { tick(dt); view.draw(s, dt, blind); if (mode === 'play' && !blind) words(); } };
+    root.game = { get s() { return s; }, get mode() { return mode; }, get career() { return career; }, view, tick, begin, finish, openPerks, step(dt, blind) { tick(dt); view.draw(s, dt, blind); if (mode === 'play' && !blind) words(); } };
   }
 
   // The lettering is drawn into textures, so wait for the fonts, but not for long.

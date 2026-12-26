@@ -217,7 +217,29 @@
     rounds(g) { g.beginPath(); g.moveTo(26, 46); g.quadraticCurveTo(50, -18, 74, 46); g.lineTo(74, 80); g.lineTo(26, 80); g.closePath(); g.fill(); g.fillRect(20, 85, 60, 10); },
     bazooka(g) { g.save(); g.translate(50, 52); g.rotate(-0.6); g.fillRect(-46, -9, 66, 18); g.fillRect(-52, -15, 12, 30); g.beginPath(); g.moveTo(22, -15); g.lineTo(52, 0); g.lineTo(22, 15); g.closePath(); g.fill(); g.fillRect(-14, 8, 9, 20); g.restore(); },
     eraser(g) { g.save(); g.translate(50, 52); g.rotate(-0.35); g.fillRect(-42, -22, 40, 44); g.globalAlpha *= 0.55; g.fillRect(2, -22, 40, 44); g.restore(); },
+    brass(g) { g.beginPath(); g.arc(50, 50, 46, 0, 7); g.moveTo(89, 50); g.arc(50, 50, 39, 0, 7); g.fill('evenodd'); g.beginPath(); g.arc(50, 50, 33, 0, 7); star(g, 50, 51, 25, 11, 5); g.fill('evenodd'); },
+    // and one for each perk
+    box(g) { g.beginPath(); g.moveTo(31, 42); g.bezierCurveTo(31, 10, 69, 10, 69, 42); g.closePath(); g.fill(); poly(g, [16, 50, 1, 33, 13, 24, 30, 46]); poly(g, [84, 50, 99, 33, 87, 24, 70, 46]); g.fillRect(16, 52, 68, 42); },
+    sharp(g) { g.save(); g.translate(50, 50); g.rotate(-PI / 4); g.fillRect(-50, -13, 13, 26); g.fillRect(-32, -13, 44, 26); poly(g, [17, -13, 38, -5, 38, 5, 17, 13]); poly(g, [42, -4, 53, 0, 42, 4]); g.restore(); },
+    opener(g) { g.save(); g.translate(50, 50); g.rotate(-PI / 4); poly(g, [-12, -9, 34, -9, 54, 0, 34, 9, -12, 9]); g.fillRect(-20, -17, 6, 34); g.beginPath(); g.roundRect(-52, -9, 29, 18, 8); g.fill(); g.restore(); },
+    carbon(g) { poly(g, [34, 6, 92, 6, 92, 72, 78, 72, 78, 20, 34, 20]); g.beginPath(); g.rect(8, 27, 62, 67); g.rect(34, 40, 10, 41); g.rect(18, 55.5, 16, 10); g.rect(44, 55.5, 16, 10); g.fill('evenodd'); },
+    popper(g) { poly(g, [6, 95, 30, 40, 61, 70]); for (const [x, y, r] of [[44, 20, 6], [82, 58, 6], [68, 34, 7], [88, 16, 5]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } poly(g, [58, 8, 68, 12, 60, 24, 51, 20]); poly(g, [80, 34, 92, 30, 96, 40, 84, 44]); poly(g, [66, 52, 76, 48, 82, 40, 88, 46, 80, 56, 70, 60]); },
+    polish(g) { g.beginPath(); g.arc(42, 58, 36, 0, 7); star(g, 42, 59, 24, 10, 5); g.fill('evenodd'); g.beginPath(); star(g, 82, 20, 18, 5, 4); star(g, 93, 50, 9, 3, 4); g.fill(); },
+    stub(g) { icon.eraser(g); },
+    fluid(g) { g.fillRect(36, 4, 28, 19); g.fillRect(41, 26, 18, 8); g.beginPath(); g.moveTo(41, 37); g.lineTo(59, 37); g.quadraticCurveTo(80, 40, 80, 56); g.lineTo(80, 88); g.quadraticCurveTo(80, 95, 73, 95); g.lineTo(27, 95); g.quadraticCurveTo(20, 95, 20, 88); g.lineTo(20, 56); g.quadraticCurveTo(20, 40, 41, 37); g.closePath(); g.rect(31, 58, 38, 24); g.fill('evenodd'); },
+    remover(g) { for (const m of [1, -1]) { g.save(); g.translate(50, 0); g.scale(m, 1); g.beginPath(); g.moveTo(5, 24); g.bezierCurveTo(34, 8, 50, 30, 45, 58); g.quadraticCurveTo(42, 78, 8, 92); g.quadraticCurveTo(26, 72, 25, 56); g.quadraticCurveTo(24, 42, 5, 44); g.closePath(); g.fill(); g.restore(); } g.beginPath(); g.arc(50, 16, 10, 0, 7); g.fill(); },
+    tape(g) { g.beginPath(); g.arc(44, 44, 38, 0, 7); g.moveTo(61, 44); g.arc(44, 44, 17, 0, 7); g.fill('evenodd'); poly(g, [44, 86, 94, 86, 99, 89.5, 94, 93, 99, 96.5, 94, 100, 44, 100]); g.fillRect(44, 80, 20, 12); },
+    punch(g) { g.beginPath(); g.moveTo(16, 5); g.lineTo(64, 5); g.lineTo(84, 25); g.lineTo(84, 95); g.lineTo(16, 95); g.closePath(); for (const y of [32, 68]) { g.moveTo(47, y); g.arc(36, y, 11, 0, 7); } g.fill('evenodd'); },
+    band(g) { g.save(); g.translate(50, 50); g.rotate(-0.6); g.beginPath(); g.ellipse(0, 0, 50, 25, 0, 0, 7); g.moveTo(40, 0); g.ellipse(0, 0, 40, 15, 0, 0, 7); g.fill('evenodd'); g.restore(); },
+    glue(g) { g.beginPath(); g.roundRect(28, 46, 44, 50, 6); g.rect(28, 60, 44, 6); g.fill('evenodd'); g.fillRect(33, 34, 34, 9); g.beginPath(); g.roundRect(37, 5, 26, 26, [11, 11, 2, 2]); g.fill(); },
   };
+  function poly(g, p) { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i], p[i + 1]); g.closePath(); g.fill(); }
+  function star(g, x, y, r, q, n) { for (let i = 0; i < n * 2; i++) { const a = -PI / 2 + i * PI / n, d = i % 2 ? q : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d); } g.closePath(); }
+  // an icon on a round sticker, as a canvas `size` pixels across
+  function badge(id, hex, size, rim) {
+    const c = canvas(size, size), g = c.getContext('2d'), h = size / 2; if (rim) { g.fillStyle = INK.paper; g.beginPath(); g.arc(h, h, h * 0.96, 0, 7); g.fill(); }
+    g.fillStyle = hex; g.beginPath(); g.arc(h, h, h * (rim ? 0.86 : 1), 0, 7); g.fill(); const k = h * (rim ? 0.0104 : 0.0118); g.translate(h - 50 * k, h - 51 * k); g.scale(k, k); g.fillStyle = '#fffdf4'; icon[id](g); return c;
+  }
 
   // The big number on the front of a parcel. Redrawn only when it changes.
   function tag() {
@@ -240,7 +262,23 @@
       const sh = g.createLinearGradient(0, 0, 0, 288); sh.addColorStop(0, 'rgba(0,0,0,.10)'); sh.addColorStop(0.22, 'rgba(255,255,255,.10)'); sh.addColorStop(0.7, 'rgba(255,255,255,.22)'); sh.addColorStop(1, 'rgba(0,0,0,.07)'); g.fillStyle = sh; g.fillRect(0, 0, 512, 288);
       g.fillStyle = good ? '#0d3b4a' : '#5c0a2b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(256, 150); g.rotate(-0.035);
       g.font = `${text.length > 5 ? 92 : text.length > 3 ? 150 : 196}px "Permanent Marker", "Comic Sans MS", cursive`; g.fillText(text, 0, 0); g.restore(); t.needsUpdate = true;
+    }, perk(p) {                                 // a yellow one: a perk on offer
+      if (this.last === p.id) return; this.last = p.id;
+      g.clearRect(0, 0, 512, 288); const sh = g.createLinearGradient(0, 0, 0, 288); sh.addColorStop(0, '#f3d24b'); sh.addColorStop(0.24, '#ffe680'); sh.addColorStop(1, '#ffdf5e'); g.fillStyle = sh; g.fillRect(0, 0, 512, 288);
+      g.save(); g.translate(194, 14); g.scale(1.24, 1.24); g.fillStyle = p.hex; icon[p.id](g); g.restore();
+      g.fillStyle = '#3a2408'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(256, 0); g.rotate(-0.02); g.font = '62px "Permanent Marker", "Comic Sans MS", cursive';
+      const [a, b] = p.name.split(' '); g.fillText(a, 0, 180); g.fillText(b, 0, 244); g.restore(); t.needsUpdate = true;
     } };
+  }
+
+  function strip() {                             // sticky tape, laid across both rulers
+    const c = canvas(1024, 512), g = c.getContext('2d'), r = noise(23), Z = 26;
+    g.beginPath(); g.moveTo(Z, 0); for (let y = 0; y < 512; y += 32) { g.lineTo(2, y + 16); g.lineTo(Z, y + 32); } g.lineTo(1024 - Z, 512); for (let y = 512; y > 0; y -= 32) { g.lineTo(1022, y - 16); g.lineTo(1024 - Z, y - 32); } g.closePath(); g.clip();
+    g.fillStyle = 'rgba(246,232,176,.62)'; g.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 26; i++) { const y = r() * 512, h = 2 + r() * 16; g.fillStyle = `rgba(255,255,255,${0.08 + r() * 0.22})`; g.fillRect(0, y, 1024, h); }
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(0, 0, 1024, 9); g.fillRect(0, 503, 1024, 9);
+    for (let i = 0; i < 30; i++) { g.strokeStyle = `rgba(150,118,50,${0.10 + r() * 0.15})`; g.lineWidth = 1 + r() * 2; const x = r() * 1024, y = r() * 512; g.beginPath(); g.ellipse(x, y, 5 + r() * 26, 3 + r() * 9, r() * 3, 0, 7); g.stroke(); }   // trapped air
+    return texture(c);
   }
 
   function flag(text) {                          // paper flag marking your best run
@@ -249,5 +287,5 @@
     return texture(c);
   }
 
-  root.Toys = { INK, models, stapler, ruler, mat, kraft, hatch, tag, note, flag, icon };
+  root.Toys = { INK, models, stapler, ruler, mat, kraft, hatch, strip, tag, note, flag, icon, badge };
 })(self);
