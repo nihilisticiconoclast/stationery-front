@@ -28,7 +28,7 @@
     follow: 0.4,         // 0 = ignore how much stronger you are, 1 = upgrades never make it easier
     lead: 1.6,           // the most that a run's own upgrades can put you ahead by, so an early lucky streak doesn't settle it
     floor: 0.1,          // nobody's fight is priced below this share of the typical one
-    pressure: w => (0.46 + 0.08 * w) * Math.pow(1.06, Math.max(0, w - 14)) * Math.min(1, 0.45 + 0.12 * w),
+    pressure: (w, D) => (0.46 + D.steep * (w + D.ahead)) * Math.pow(D.wall, Math.max(0, w - 14)) * Math.min(1, 0.45 + 0.12 * w),
     crowd: 0.5,          // at most 8 pins plus this many per soldier, so one leak can't finish a healthy squad
     mob: 0.5,            // but never fewer than this share of the usual crowd, so a beaten squad isn't left to limp on for ever
     maxPins: 62,         // the most in one wave. Past that they bite harder instead
@@ -77,6 +77,26 @@
     field: 3,             // one picked up after a stapler is worth this many levels, but only for that run
     strip: [-15, -7],     // where the sticky tape lies
     brassMetre: 1, brassBoss: 5, brassParcel: w => 6 + 0.2 * w,   // what a run earns
+
+    // A desk is `len` cm long, with the shredder at the far end. "steep" is how fast its enemies get tougher, "ahead" is how
+    // many waves further on they start, and "wall" is how it compounds. "pay" is what its brass is worth, "prize" is
+    // the brass for jamming the shredder, and "tough" is how much harder that is. Desk 0 goes on for ever, so it needs a wall to end the run.
+    desks: [
+      { len: Infinity, steep: 0.08, ahead: 0, wall: 1.06, pay: 1, prize: 0 },
+      { len: 2000, steep: 0.09, ahead: 0, wall: 1.03, pay: 1, prize: 60, tough: 1 },
+      { len: 2000, steep: 0.16, ahead: 3, wall: 1.02, pay: 1.5, prize: 80, tough: 1.2 },
+      { len: 2000, steep: 0.24, ahead: 4, wall: 1.02, pay: 2, prize: 100, tough: 1.4 },
+    ],
+    runUp: 100,           // the last wave sets off at least this far from the end, so the ruler is clear for the fight
+    shred: {              // it has two mouths, and can only be hurt through the open one, which is also the one about to fire
+      near: -25,          // where it stands when the fight begins
+      secs: 34, least: 14,             // seconds of fire to jam it, priced like a wave, but never fewer than this many of what you really have
+      open: [2.6, 2.2, 1.8], shut: [1.0, 0.7, 0.4],   // how long a mouth is open, and the pause afterwards, in each of its three acts
+      bite: 0.20,         // share of the squad lost by still being there when it fires
+      balls: [1.0, 1.4, 1.8], mouths: 0.25,   // the paper balls it rolls down the other side: seconds of fire to stop them, and the share of the squad they take if you don't
+      creep: 1.0,         // cm closer after each go
+      goes: 16,           // after this many it opens both mouths at once, and that's that
+    },
   };
   // The ones you can be offered after a stapler. The rest only make sense before a run.
   const FIELD = ['sharp', 'opener', 'carbon', 'stub', 'fluid', 'remover', 'tape', 'punch', 'band', 'glue'];
@@ -87,6 +107,7 @@
     pin:  { r: 0.42, speed: 2.3, bite: 1, hp: 1 },
     tack: { r: 0.46, speed: 6.0, bite: 1, hp: 0.7 },
     clip: { r: 1.05, speed: 0.9, bite: 6, hp: 15 },
+    ball: { r: 0.80, speed: 3.6, bite: 3, hp: 4 },      // scrunched-up paper. Rolls
   };
   const LOOT = ['recruits', 'rapid', 'rounds', 'bazooka', 'eraser', 'brass'];
 
@@ -108,8 +129,9 @@
   }
   const BINS = Array.from({ length: 48 }, () => []);   // scratch space for finding neighbours
 
-  function create(seed, career) {   // career: { perks: levels you own, found: ones already on sale to you }. See perks.js
-    const s = {
+  function create(seed, career, desk) {   // career: { perks: levels you own, found: ones already on sale to you }. See perks.js
+    const D = TUNE.desks[desk || 0], s = {
+      desk: desk || 0, len: D.len, pay: D.pay, last: false, won: false, wonT: 0, fight: 0, roll: 0,
       seed: (seed == null ? Math.random() * 2 ** 32 : seed) | 0,
       t: 0, dist: 0, x: 0, tx: 0, vx: 0, id: 1,
       men: [], shots: [], foes: [], parcels: [], gates: [], rockets: [], bolts: [],
@@ -132,7 +154,7 @@
   const firepower = s => strength(s) * rate(s) * damage(s);
   const bare = s => firepower(s) / (1 + worth(s, 'sharp'));       // without the perks
   const price = (s, w) => { const p = TUNE.power(w), f = Math.max(bare(s), p * TUNE.floor); return f < p ? f : Math.max(p * Math.pow(f / p, TUNE.follow), f / TUNE.lead); };
-  const haul = s => Math.floor((s.brass + Math.floor(s.dist / 100) * TUNE.brassMetre) * (1 + worth(s, 'polish')));   // brass earned so far
+  const haul = s => Math.floor((s.brass + Math.floor(s.dist / 100) * TUNE.brassMetre) * (1 + worth(s, 'polish')) * s.pay);   // brass earned so far
   const laneX = lane => (lane ? LANE : -LANE);
   const laneOf = x => (x > 0 ? 1 : 0);
 
@@ -255,14 +277,14 @@
     const now = strength(s), hit = now < TUNE.setback * Math.max(...s.past);   // lost a lot lately
     s.past = hit ? [now, now] : [s.past[1], now];
     const rest = hit ? TUNE.relief : w > 1 && w % TUNE.bossEvery === 1 ? 0.75 : 1;      // a breather after a bad knock, and after each stapler
-    const H = budget * TUNE.pressure(w) * rest, P = budget * TUNE.parcelShare(w);
+    const H = budget * TUNE.pressure(w, TUNE.desks[s.desk]) * rest, P = budget * TUNE.parcelShare(w);
     const lots = 5 + 2.7 * w, mouths = Math.min(lots, Math.max(8 + TUNE.crowd * now, lots * TUNE.mob)), n = Math.round(Math.min(TUNE.maxPins, mouths)), bite = Math.max(1, mouths / n), side = roll(s) < 0.5 ? 0 : 1;
     s.nextWave = s.dist + gap;
     s.ev.push({ k: 'wave', n: w });
 
-    if (w % TUNE.bossEvery === 0) {
+    if (w % TUNE.bossEvery === 0 && s.len - s.dist > 260) {     // no stapler if there isn't room for one before the end
       const b = ++s.bosses, hp = Math.round(Math.min(value, bare(s) * 1.25) * TUNE.bossSecs(b));
-      s.boss = { id: s.id++, x: laneX(side), tx: laneX(side), z, hp, max: hp, n: b, mode: 'enter', t: 0, lane: side, flash: 0, jaw: 0, shots: 0 };
+      s.boss = { id: s.id++, kind: 'stapler', x: laneX(side), tx: laneX(side), z, hp, max: hp, n: b, mode: 'enter', t: 0, lane: side, flash: 0, jaw: 0, shots: 0 };
       s.nextWave = Infinity;
       s.ev.push({ k: 'bossIn', n: b });
       return;
@@ -273,7 +295,7 @@
     else if (w === 2) kind = 'gates';
     else if (w === 3) kind = 'pickOne';
     else {
-      const bag = ['classic', 'classic', 'gates', 'pickOne', 'heavy', 'rush'].filter(k => k !== s.lastKind);
+      const bag = ['classic', s.desk > 1 ? 'paper' : 'classic', 'gates', 'pickOne', 'heavy', 'rush'].filter(k => k !== s.lastKind);
       kind = bag[Math.floor(roll(s) * bag.length)];
     }
     s.lastKind = kind;
@@ -295,6 +317,11 @@
       for (let i = 0; i < c; i++) foe(s, 'clip', laneX(side) + (c > 1 ? (i % 2 ? 1.2 : -1.2) : 0), z - Math.floor(i / 2) * 3 - i, H * 0.62 / c);
       parcel(s, 1 - side, z, P, pickLoot(s, w), w);
       horde(s, 1 - side, z + 13, H * 0.30, Math.ceil(n * 0.4), bite);
+    } else if (kind === 'paper') {                       // the harder desks: big balls of paper down one side, pins down the other
+      const c = 2 + Math.floor(w / 7);
+      for (let i = 0; i < c; i++) foe(s, 'ball', laneX(side) + (i % 2 ? 1.1 : -1.1), z - 6 - i * 2.6, H * 0.55 / c, Math.max(3, Math.round(3 * bite)));
+      horde(s, 1 - side, z, H * 0.36, Math.ceil(n * 0.45), bite);
+      parcel(s, 1 - side, z + 13, P, pickLoot(s, w), w);
     } else {                                             // drawing pins, quick and loose, both lanes
       const m = Math.round(n * 0.75);
       for (let i = 0; i < m; i++) {
@@ -336,6 +363,7 @@
   function hurtBoss(s, d) {
     const b = s.boss;
     if (!b || b.mode === 'dead') return;
+    if (b.kind === 'shredder') return hurtShredder(s, b, d);
     b.hp -= d; b.flash = 1;
     if (b.hp <= 0) {
       b.hp = 0; b.mode = 'dead'; b.t = 0; s.bolts.length = 0; s.kills++;
@@ -350,13 +378,67 @@
     }
   }
 
+  // ------------------------------------------------------------------ the shredder
+  // sleep (coming into view) > wake > then round and round: open > fire > shut. It jams twice on the way, and gives some soldiers back.
+  function hurtShredder(s, b, d) {
+    if (b.mode !== 'open') return;
+    const stop = b.max * (2 - b.act) / 3;                   // each act has to be finished before the next
+    b.hp = Math.max(stop, b.hp - d); b.flash = 1;
+    if (b.hp > stop) return;
+    s.bolts.length = 0; b.t = 0;
+    for (const f of s.foes) if (!f.dead) hurtFoe(s, f, 1e9);
+    if (b.act < 2) {
+      b.act++; b.mode = 'jam'; b.z = Math.max(TUNE.shred.near, b.z - 4);
+      const n = recruit(s, Math.round(4 + 0.07 * b.met), { x: laneX(b.lane), z: b.z + 3 });
+      s.ev.push({ k: 'shredJam', x: laneX(b.lane), z: b.z, n });
+    } else {
+      b.mode = 'dead'; s.won = true; s.kills++; s.brass += TUNE.desks[s.desk].prize; s.fromBosses += TUNE.desks[s.desk].prize;
+      s.marks.push({ d: s.dist, k: 'shredder' });
+      s.ev.push({ k: 'won', x: 0, z: b.z, n: TUNE.desks[s.desk].prize });
+    }
+  }
+
+  function gape(s, b) {                                    // open a mouth, and roll some paper down the other side
+    const T = TUNE.shred, men = strength(s);
+    b.mode = 'open'; b.t = 0; b.goes++; b.both = b.goes > T.goes;
+    b.lane = b.same > 1 ? 1 - b.lane : roll(s) < 0.5 ? 0 : 1; b.same = b.lane === b.was ? b.same + 1 : 1; b.was = b.lane; b.x = laneX(b.lane);
+    const mouths = 4 + T.mouths * men, c = Math.min(6, 2 + b.act + (men > 60 ? 1 : 0)), hp = price(s, s.wave) * T.balls[b.act] * TUNE.desks[s.desk].tough / c;
+    for (let i = 0; i < c; i++) { foe(s, 'ball', laneX(1 - b.lane) + (i % 2 ? 1.1 : -1.1), b.z - 1 - i * 1.7, hp, Math.max(1, Math.round(mouths / c))); s.foes[s.foes.length - 1].drop = 0; }
+    s.ev.push({ k: 'gape', lane: b.lane, both: b.both });
+  }
+
+  function shredder(s, b, dt) {
+    const T = TUNE.shred;
+    if (b.mode === 'sleep') {
+      b.z = T.near - (s.len - s.dist);
+      if (s.dist >= s.len && !s.over && !s.foes.some(f => !f.dead && f.z < 1)) {
+        const real = firepower(s), hp = Math.round(Math.max(price(s, s.wave) * T.secs * TUNE.desks[s.desk].tough, real * T.least));
+        b.mode = 'wake'; b.t = 0; b.hp = b.max = hp; b.met = strength(s); s.ev.push({ k: 'shredIn', x: 0, z: b.z });
+      }
+      return;
+    }
+    if (!s.won && !s.over) s.fight += dt;
+    if (b.mode === 'wake') { if (b.t > 1.9) gape(s, b); }
+    else if (b.mode === 'open') {
+      if (b.t < T.open[b.act]) return;
+      const rows = Math.max(1, Math.min(8, Math.round(strength(s) * T.bite / 5)));
+      for (const l of b.both ? [0, 1] : [b.lane]) for (let r = 0; r < rows; r++) for (let c = 0; c < 5; c++) s.bolts.push({ id: s.id++, x: laneX(l) + (c - 2) * 1.02 + (r % 2 ? 0.25 : -0.25), z: b.z + 1 - r * 1.5, spin: roll(s) * 6, paper: true });
+      b.mode = 'fire'; b.t = 0; s.ev.push({ k: 'shred', x: laneX(b.lane), z: b.z });
+    } else if (b.mode === 'fire') { if (b.t > 0.7) { b.mode = 'shut'; b.t = 0; b.z = Math.min(-13, b.z + T.creep); } }
+    else if (b.mode === 'shut') { if (b.t > T.shut[b.act]) gape(s, b); }
+    else if (b.mode === 'jam') { if (b.t > 3) gape(s, b); }
+  }
+
   // ------------------------------------------------------------------ one tick
   function step(s, dt) {
     s.ev.length = 0; s.saved = false;
     s.t += dt;
     if (s.over) { s.overT += dt; }
-    const go = s.over ? Math.max(0, 1 - s.overT) : 1, slide = TUNE.march * dt * go;
+    if (s.won) s.wonT += dt;
+    // flow is how fast the desk comes towards you. At the end of it the march stops, but the enemy keeps coming at the same rate
+    const go = s.over ? Math.max(0, 1 - s.overT) : 1, flow = TUNE.march * dt * go, slide = Math.min(flow, s.len - s.dist);
     s.dist += slide;
+    s.roll += s.boss && s.boss.kind === 'shredder' && !s.won && (s.boss.mode === 'open' || s.boss.mode === 'fire' || s.boss.mode === 'shut') ? -8 * dt : slide;   // which way the rulers are moving under your feet: it pulls them in
 
     // steering: chase the finger, with a little weight
     const want = Math.max(-EDGE, Math.min(EDGE, s.tx)), dx = want - s.x;
@@ -376,7 +458,7 @@
       m.x += (s.x + q.x - m.x) * lag;
       m.z += (q.z - m.z) * Math.min(1, dt * 5);
       m.step += dt * 9; m.kick = Math.max(0, m.kick - dt * 9); m.glow = Math.max(0, m.glow - dt * 2.5);
-      m.cool -= dt;
+      if (!s.won) m.cool -= dt;
       if (m.cool <= 0) {
         m.cool += 1 / R; if (m.cool < 0) m.cool = 0;
         if (s.shots.length < 560) {
@@ -404,7 +486,7 @@
             if (c > score) { score = c; best = f; }
           }
           let aim = best && { x: best.x, z: best.z + best.speed * 0.4 };
-          if (!aim && s.boss && s.boss.mode !== 'dead' && s.boss.z > -40) aim = { x: s.boss.x, z: s.boss.z + 1 };
+          if (!aim && s.boss && s.boss.mode !== 'dead' && s.boss.z > -40 && (s.boss.kind === 'stapler' || s.boss.mode === 'open')) aim = { x: s.boss.x, z: s.boss.z + 1 };
           if (!aim) { const p = s.parcels.find(p => !p.open && p.z > -36 && p.z < -4); if (p) aim = { x: p.x, z: p.z }; }
           if (!aim) break;
           taken.push(aim);
@@ -423,6 +505,10 @@
     }
     s.rockets = s.rockets.filter(r => !r.done);
 
+    if (!s.last && !s.boss && s.dist > s.len - TUNE.runUp) {   // no more waves. Something is waiting at the end of the desk
+      s.last = true; s.nextWave = Infinity;
+      s.boss = { id: s.id++, kind: 'shredder', x: 0, z: -125, hp: 1, max: 1, act: 0, goes: 0, same: 0, was: -1, lane: 0, mode: 'sleep', t: 0, flash: 0, met: 0 };
+    }
     if (!s.over && (s.dist >= s.nextWave || cleared(s)) && ready(s)) nextWave(s);
 
     // sort foes into 2 cm bins so shots only look at neighbours
@@ -432,12 +518,12 @@
 
     const drag = 1 - worth(s, 'tape'), bounce = worth(s, 'band'), through = worth(s, 'punch');
     for (const f of s.foes) {
-      f.z += (f.speed * (s.over ? 0.4 : 1) * dt + slide) * (f.z > TUNE.strip[0] && f.z < TUNE.strip[1] ? drag : 1);
+      f.z += (f.speed * (s.over ? 0.4 : 1) * dt + flow) * (f.z > TUNE.strip[0] && f.z < TUNE.strip[1] ? drag : 1);
       if (f.back > 0) { f.z -= 24 * f.back * dt; f.back = Math.max(0, f.back - dt * 3); }
       f.step += dt * (f.type === 'tack' ? 14 : f.type === 'clip' ? 5 : 9);
       f.flash = Math.max(0, f.flash - dt * 9); if (f.drop > 0) f.drop -= dt * 2.6;
       if (f.z > -15 && !s.over) {                         // close in on the squad
-        const reach = f.type === 'clip' ? 2.0 : f.type === 'tack' ? 4.4 : 3.3, d = s.x - f.x;
+        const reach = f.type === 'clip' || f.type === 'ball' ? 2.0 : f.type === 'tack' ? 4.4 : 3.3, d = s.x - f.x;
         f.x += Math.sign(d) * Math.min(Math.abs(d) * 1.6, reach) * dt;
       }
       for (const p of s.parcels) if (!p.open && f.z < p.z && p.z - f.z < 12 + f.speed * 3 && Math.abs(f.x - p.x) < p.half + f.r + 0.2) {   // they go round a parcel in good time, never through it
@@ -481,7 +567,11 @@
         if (p.hp <= 0) openParcel(s, p);
         break;
       }
-      if (!gone && B && B.mode !== 'dead' && z0 >= B.z - 2 && z1 < B.z + 2.6 && Math.abs(b.x - B.x) < 2.1) {
+      if (!gone && B && B.kind === 'shredder' && B.mode !== 'dead' && z1 < B.z + 0.3) {   // it fills both lanes, but only an open mouth can be hurt
+        const inside = B.mode === 'open' && (B.both || laneOf(b.x) === B.lane) && Math.abs(Math.abs(b.x) - LANE) < 2.5;
+        gone = true; s.ev.push({ k: inside ? 'chew' : 'clang', x: b.x, z: B.z + 0.3 }); if (inside) { ping(b.x, B.z, b.d); hurtBoss(s, b.d); }
+      }
+      if (!gone && B && B.kind === 'stapler' && B.mode !== 'dead' && z0 >= B.z - 2 && z1 < B.z + 2.6 && Math.abs(b.x - B.x) < 2.1) {
         gone = true; s.ev.push({ k: 'clang', x: b.x, z: B.z + 2.4 }); ping(b.x, B.z, b.d); hurtBoss(s, b.d);
       }
       if (!gone) {
@@ -499,7 +589,7 @@
     s.shots.length = w;
 
     // things reaching the squad
-    if (!s.over) {
+    if (!s.over && !s.won) {
       const wall = s.eraser > 0 ? -wallZ(s) : null;
       for (const f of s.foes) {
         if (f.dead || f.z < -9 || f.z > 8 || f.back > 0) continue;
@@ -542,10 +632,11 @@
       }
     }
 
-    // the stapler
+    // the stapler, or the shredder
     if (B) {
       B.t += dt; B.flash = Math.max(0, B.flash - dt * 9); B.jaw = Math.max(0, B.jaw - dt * 3.5);
-      if (B.mode === 'enter') {
+      if (B.kind === 'shredder') shredder(s, B, dt);
+      else if (B.mode === 'enter') {
         B.z += 17 * dt; if (B.z >= -25) { B.z = -25; B.mode = 'move'; B.t = 0; s.ev.push({ k: 'bossLand', x: B.x, z: B.z }); }
       } else if (B.mode === 'move') {
         B.x += Math.max(-7, Math.min(7, (B.tx - B.x) * 4)) * dt;
@@ -570,12 +661,12 @@
       }
     }
     for (const b of s.bolts) {
-      b.z += 32 * dt; b.spin += dt * 14;
-      if (s.over) continue;
+      b.z += (b.paper ? 38 : 32) * dt; b.spin += dt * 14;
+      if (s.over || s.won) continue;
       if (s.eraser > 0 && b.z > -wallZ(s) - 0.4 && b.z < -wallZ(s) + 1 && Math.abs(b.x - s.x) < 2.55) { s.eraser--; b.done = true; s.ev.push({ k: 'rub', x: b.x, z: b.z }); continue; }
       for (let i = 0; i < s.men.length; i++) {
         const m = s.men[i];
-        if (!m.air && Math.abs(m.x - b.x) < 0.55 && Math.abs(m.z - b.z) < 0.6) { loseMan(s, i, 'stapler'); b.done = true; break; }
+        if (!m.air && Math.abs(m.x - b.x) < 0.55 && Math.abs(m.z - b.z) < 0.6) { loseMan(s, i, b.paper ? 'shredder' : 'stapler'); b.done = true; break; }
       }
     }
     s.bolts = s.bolts.filter(b => !b.done && b.z < 14);
@@ -585,7 +676,7 @@
     s.parcels = s.parcels.filter(p => !p.open && p.z < 12);
     s.gates = s.gates.filter(g => g.z < 3);
 
-    if ((s.logT -= dt) <= 0 && !s.over) { s.logT = 0.5; s.log.push([s.dist, strength(s)]); }
+    if ((s.logT -= dt) <= 0 && !s.over) { s.logT = 0.5; s.log.push([s.dist + s.fight * 2, strength(s)]); }   // the fight gets a little room of its own at the end of the chart
   }
 
   // front edge of the squad, where the eraser is pushed along

@@ -10,16 +10,26 @@ const threat = (s, lane, near) => s.foes.reduce((a, f) => a + (!f.dead && Sim.la
 const nearest = (s, lane) => s.foes.reduce((a, f) => (!f.dead && Sim.laneOf(f.x) === lane && f.z < 1 ? Math.max(a, f.z) : a), -99);
 const dodge = s => (s.boss && s.boss.mode === 'aim' && s.boss.t > 0.3) || s.bolts.some(b => b.z < 2) ? 1 - s.boss?.lane : null;
 
+// At the shredder: shoot the open mouth until it's about to fire, then get out of the way. `nerve` is how late you leave it, in seconds.
+const shred = (s, nerve) => {
+  const B = s.boss; if (!B || B.kind !== 'shredder' || B.mode === 'sleep' || B.mode === 'wake') return null;
+  if (B.mode === 'fire') return 1 - B.lane;
+  if (B.mode === 'open') return Sim.TUNE.shred.open[B.act] - B.t < nerve || nearest(s, 1 - B.lane) > -7 ? 1 - B.lane : B.lane;
+  const c = nearest(s, 0) > nearest(s, 1) ? 0 : 1; return nearest(s, c) > -60 ? c : Sim.laneOf(s.x);
+};
+
 const bots = {
   statue: () => () => 0,
   random: () => { let l = 0, t = 0; return s => { if (s.t > t) { t = s.t + 1 + Math.random() * 3; l = Math.random() < 0.5 ? 0 : 1; } return Sim.laneX(l); }; },
   greedy: () => s => {            // only ever wants the loot
+    const z = shred(s, 0.55); if (z !== null) return Sim.laneX(z);
     const p = s.parcels.filter(p => !p.open && p.z < -1).sort((a, b) => b.z - a.z)[0];
     const g = s.gates.filter(g => !g.used).sort((a, b) => b.val - a.val)[0];
     if (p) return p.x; if (g) return g.x;
     return Sim.laneX(threat(s, 1, -50) > threat(s, 0, -50) ? 1 : 0);
   },
   hunter: () => s => {            // only ever wants the enemy
+    const z = shred(s, 0.55); if (z !== null) return Sim.laneX(z);
     const a = nearest(s, 0), b = nearest(s, 1);
     if (a < -90 && b < -90) return s.x;
     return Sim.laneX(b > a ? 1 : 0);
@@ -28,7 +38,8 @@ const bots = {
     let lane = 1, t = 0;
     return s => {
       if (s.t < t) return Sim.laneX(lane);
-      const now = lane, d = dodge(s);
+      const now = lane, d = dodge(s), z = shred(s, 0.55);
+      if (z !== null) { if (z !== lane) t = s.t + react * 0.5; lane = z; return Sim.laneX(lane); }
       if (d !== null && s.boss) lane = d;
       else {
         const F = Math.max(1, Sim.firepower(s));
@@ -53,7 +64,8 @@ const bots = {
     let lane = 1, t = 0;
     return s => {
       if (s.t < t) return Sim.laneX(lane);
-      const now = lane, F = Math.max(1, Sim.firepower(s)), men = Sim.strength(s), T = Sim.TUNE, d = dodge(s);
+      const now = lane, F = Math.max(1, Sim.firepower(s)), men = Sim.strength(s), T = Sim.TUNE, d = dodge(s), z = shred(s, 0.55);
+      if (z !== null) return Sim.laneX(lane = z);
       if (d !== null && s.boss) lane = d;
       else {
         const ahead = s.foes.filter(f => !f.dead && f.z > -60), each = ahead.length ? ahead.reduce((a, f) => a + f.hp / f.bite, 0) / ahead.length : 1e9;   // shots per soldier saved

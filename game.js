@@ -6,10 +6,13 @@
   const metres = cm => (cm / 100).toFixed(2) + ' m';
   const NAMES = { recruits: 'soldiers', rapid: 'Rapid fire', rounds: 'Heavy rounds', bazooka: 'Bazooka', eraser: 'Eraser wall', brass: 'brass', guns: 'Guns up' };
   const SHORT = { recruits: n => '+' + n, rapid: () => 'Rapid', rounds: () => 'Heavy', bazooka: () => 'Bazooka', eraser: () => 'Eraser', brass: n => 'Brass ' + n };
-  const ENDS = { pin: 'Overrun by push pins', tack: 'Overrun by drawing pins', clip: 'Flattened by a bulldog clip', stapler: 'Stapled', parcel: 'Flattened by an unopened parcel', note: 'Lost to a sticky note', quit: 'Called it a day' };
+  const ENDS = { pin: 'Overrun by push pins', tack: 'Overrun by drawing pins', clip: 'Flattened by a bulldog clip', stapler: 'Stapled', parcel: 'Flattened by an unopened parcel', note: 'Lost to a sticky note', quit: 'Called it a day', shredder: 'Shredded', ball: 'Flattened by a ball of paper' };
 
-  let view, s, mode = 'menu', prev = 0, pain = 0, slowmo = 1, best = store.get('best', 0), told = store.get('told', {}), calm = false;
+  let view, s, mode = 'menu', prev = 0, pain = 0, slowmo = 1, told = store.get('told', {}), calm = false;
   let career = Perks.tidy(store.get('career', null)), came = 'menu';       // what you keep between runs, and where you opened the perks from
+  { const old = store.get('best', 0); if (old > (career.best[0] || 0)) career.best[0] = old; }                  // records from before there were desks were set on the endless one
+  const bestOn = d => career.best[d] || 0, keep = () => store.set('career', career), lookOf = d => Math.max(0, d - 1);
+  let looking = career.at;                         // the desk showing on the start screen, which may still be locked
 
   // ------------------------------------------------------------------ steering
   let grab = null, keys = 0;
@@ -27,15 +30,29 @@
   // ------------------------------------------------------------------ screens
   function show(m) {
     mode = m; document.body.dataset.mode = m;
-    Sound.march(m === 'play');
+    Sound.march(m === 'play'); if (m !== 'play') Sound.hum(0);
   }
   function begin() {
-    Sound.wake(); s = Sim.create(undefined, career); view.clear(); slowmo = 1; pain = 0; grab = null; view.setBest(best, metres(best)); shown = {}; $('kit').textContent = $('field').textContent = ''; offered = null; $('offer').hidden = true; $('purse').hidden = false; $('back-pay').textContent = ''; $('toast').textContent = ''; say(''); show('play');
+    Sound.wake(); s = Sim.create(undefined, career, career.at); setLook(career.at); view.clear(); slowmo = 1; pain = 0; grab = null; view.setBest(career.wins[career.at] ? 0 : bestOn(career.at), metres(bestOn(career.at))); shown = {}; $('kit').textContent = $('field').textContent = ''; offered = null; $('offer').hidden = true; $('purse').hidden = false; $('back-pay').textContent = ''; $('toast').textContent = ''; say(''); show('play');
   }
   function demo() {                                // the start screen plays itself, a little way into a good run
     s = Sim.create(4); s.wave = 6; s.dist = 212; s.nextWave = 213; Sim.recruit(s, 17); s.banked = true; s.rapid = 2; s.rounds = 1; s.bazooka = 1;
     for (let i = 0; i < 160; i++) { pilot(); Sim.step(s, 1 / 40); }
   }
+  function setLook(d) {                             // each desk has its own top, rulers, light and clutter
+    view.dress(lookOf(d)); document.body.dataset.desk = Math.max(1, d); const h = root.Toys.LOOKS[lookOf(d)].haze;
+    document.documentElement.style.setProperty('--haze', h); document.querySelector('meta[name=theme-color]').content = h;
+  }
+  const ORDER = [1, 2, 3, 0];
+  function pick(by) {                              // the desk chooser on the start screen
+    if (by) { looking = ORDER[(ORDER.indexOf(looking) + by + ORDER.length) % ORDER.length]; Sound.wake(); Sound.play({ k: 'ui' }); if (Perks.canPlay(career, looking)) { career.at = looking; keep(); } }
+    const d = looking, ok = Perks.canPlay(career, d), b = bestOn(d);
+    $('start').classList.toggle('new', !career.runs && !career.best[0]);      // no choosing until there's been a first run
+    $('pick-name').textContent = Perks.DESKS[d];
+    $('pick-note').textContent = !ok ? `Clear ${d ? Perks.DESKS[d - 1].toLowerCase() : 'any desk'} first` : !d ? (b ? 'Your best: ' + metres(b) : 'How far can you get?') : career.wins[d] ? `Cleared with ${career.left[d]} soldier${career.left[d] === 1 ? '' : 's'}` : b ? `Your best: ${(b / 100).toFixed(2)} of 20 m` : 'A shredder waits at 20\u00a0m';
+    $('go').classList.toggle('shut', !ok); $('go').disabled = !ok; $('go').textContent = ok ? 'March' : 'Locked'; setLook(d);
+  }
+  function home() { Sound.play({ k: 'ui' }); looking = career.at; view.clear(); view.setBest(0); demo(); pick(); nudge(); prev = 0; show('menu'); }
   let pilotT = 0;
   function pilot() {
     if (s.t < pilotT) return; pilotT = s.t + 0.5;
@@ -52,7 +69,7 @@
     const got = Sim.haul(s); s.banked = true; Perks.bank(career, got); store.set('career', career); store.set('unbanked', 0); return got;
   }
   function backPay() {                             // brass owed when the page opens
-    const owed = store.get('unbanked', 0), first = !store.get('career', null), past = first ? Math.min(40, Math.floor(best / 100)) : 0;
+    const owed = store.get('unbanked', 0), first = !store.get('career', null), past = first ? Math.min(40, Math.floor(bestOn(0) / 100)) : 0;
     if (Number.isFinite(owed) && owed > 0) { Perks.bank(career, Math.floor(owed)); store.set('unbanked', 0); $('back-pay').textContent = `Your last run was cut short, but its ${Math.floor(owed)} brass is safe.`; }
     if (past > 0) { career.brass += past; $('back-pay').textContent = `Back pay for your best march: ${past} brass.`; }
     store.set('career', career);
@@ -60,16 +77,17 @@
 
   function finish() {
     if (s.banked) return;
-    const got = bank(); if (!s.over) s.endedBy = 'quit';
-    const d = s.dist, record = d > best && d > 30; if (record) { best = d; store.set('best', Math.round(d)); }
-    $('end-title').textContent = ENDS[s.endedBy] || 'Overrun';
-    $('end-dist').textContent = metres(d);
-    $('end-best').textContent = record ? 'Your furthest yet' : 'Your best is ' + metres(best);
+    const got = bank(), d = s.dist, D = s.desk, men = Sim.strength(s), next = s.next || 0, record = Perks.reach(career, D, d); if (!s.over && !s.won) s.endedBy = 'quit'; keep();
+    $('end-title').textContent = s.won ? Perks.DESKS[D] : ENDS[s.endedBy] || 'Overrun'; $('cleared').hidden = !s.won; if (s.won) setTimeout(() => { if (mode === 'over') Sound.play({ k: 'stamp' }); }, 720);
+    $('end-dist').textContent = s.won ? men : metres(d);
+    const time = `${Math.floor(s.t / 60)}\u00a0min\u00a0${Math.floor(s.t % 60)}\u00a0s`;
+    $('end-best').textContent = s.won ? `soldier${men === 1 ? '' : 's'} left, in ${time}${s.had && men > s.had ? '. Your best yet' : ''}` : s.fight > 0 ? `The shredder had ${Math.ceil(100 * s.boss.hp / s.boss.max)}% left` : record ? 'Your furthest yet' : 'Your best is ' + metres(bestOn(D));
+    $('again').textContent = next ? 'Next' : 'Again'; $('home').hidden = career.open < 2 && !career.best[0];
     $('end-kills').textContent = s.kills.toLocaleString('en-GB'); $('end-open').textContent = s.opened;
     const far = Math.floor(d / 100), jams = s.fromBosses, found = s.brass - jams, extra = got - far - s.brass;
-    const parts = [[far, 'for the distance'], [jams, 'for staplers'], [found, 'from parcels'], [extra, 'from polish']].filter(p => p[0] > 0).map(p => p.join(' '));
+    const parts = [[far, 'for the distance'], [jams, 'for jamming things'], [found, 'from parcels'], [extra, s.pay > 1 ? 'extra for this desk' : 'from polish']].filter(p => p[0] > 0).map(p => p.join(' '));
     $('end-brass').innerHTML = `<span><i class="coin"></i><b>+${got}</b> brass</span>` + (parts.length > 1 ? `<span>${parts.join(', ')}</span>` : '');
-    const fresh = (s.fresh || []).map(id => Perks.by[id].name); $('end-new').textContent = fresh.length ? `Now on sale: ${fresh.length > 1 ? fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1] : fresh[0]}.` : '';
+    const fresh = (s.fresh || []).map(id => Perks.by[id].name); $('end-new').textContent = (next ? `${Perks.DESKS[next]} is unlocked. ` : s.won && D === Perks.DESKS.length - 1 && career.wins[D] === 1 ? 'That\u2019s every desk cleared. ' : '') + (fresh.length ? `Now on sale: ${fresh.length > 3 ? fresh.slice(0, 2).join(', ') + ' and ' + (fresh.length - 2) + ' more' : fresh.length > 1 ? fresh.slice(0, -1).join(', ') + ' and ' + fresh[fresh.length - 1] : fresh[0]}.` : '');
     nudge();
     show('over'); chart();
   }
@@ -82,6 +100,7 @@
   }
   function openPerks() { Sound.wake(); Sound.play({ k: 'ui' }); came = mode; cards(); show('perks'); $('perks').scrollTop = 0; }
   function closePerks() { Sound.play({ k: 'ui' }); nudge(); prev = 0; show(came); if (came === 'over') chart(); }
+  function toBattle() { if (mode === 'menu' && !Perks.canPlay(career, looking)) return; begin(); }
   function cards(hit) {
     $('wallet-n').textContent = coins(career.brass); const box = $('cards');
     for (const p of Perks.LIST) {
@@ -135,7 +154,7 @@
   function mute() { Sound.on = !Sound.on; store.set('sound', Sound.on); $('mute').setAttribute('aria-pressed', String(!Sound.on)); $('mute').setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on'); }
 
   async function share(e) {
-    const b = e.currentTarget, url = location.href.split('#')[0], text = mode === 'over' ? `I marched ${metres(s.dist)} in Stationery Front. How far can you get?` : 'Stationery Front: toy soldiers v. the desk drawer.';
+    const b = e.currentTarget, url = location.href.split('#')[0], text = mode === 'over' ? s.won ? `I cleared ${Perks.DESKS[s.desk].toLowerCase()} in Stationery Front with ${Sim.strength(s)} soldiers left. Can you?` : `I marched ${metres(s.dist)} in Stationery Front. How far can you get?` : 'Stationery Front: toy soldiers v. the desk drawer.';
     try {
       if (navigator.share) await navigator.share({ title: 'Stationery Front', text, url });
       else { await navigator.clipboard.writeText(text + ' ' + url); const was = b.textContent; b.textContent = 'Link copied'; setTimeout(() => { b.textContent = was; }, 1800); }
@@ -144,16 +163,17 @@
 
   // Squad size along the ruler, so you can see where it went wrong.
   function chart() {
-    const el = $('chart'), W = el.clientWidth || 320, H = innerHeight < 620 ? 104 : 132, L = s.log.concat([[s.dist, 0]]), far = Math.max(60, s.dist), top = Math.max(8, s.peak), base = H - 30, X = d => 6 + d / far * (W - 12), Y = n => base - n / top * (base - 34);
+    const el = $('chart'), W = el.clientWidth || 320, H = innerHeight < 620 ? 104 : 132, L = s.won ? s.log.slice() : s.log.concat([[s.dist + s.fight * 2, 0]]), far = Math.max(60, s.dist + s.fight * 2), top = Math.max(8, s.peak), base = H - 30, X = d => 6 + d / far * (W - 12), Y = n => base - n / top * (base - 34);
     let worst = 0, wi = 0; for (let i = 0; i < L.length; i++) { let j = i; while (j > 0 && L[i][0] - L[j - 1][0] < 45) j--; const drop = L[j][1] - L[i][1]; if (drop > worst) { worst = drop; wi = i; } }
     const step = far > 2600 ? 500 : far > 1200 ? 200 : far > 500 ? 100 : 50; let t = '';
     for (let d = 0; d <= far; d += step / 10) t += `<path d="M${X(d).toFixed(1)} ${base}v${d % step ? (Math.round(d / step * 10) % 5 ? 4 : 7) : 11}"/>`;
     let n = ''; for (let d = step; X(d) < W - 26; d += step) n += `<text x="${X(d).toFixed(1)}" y="${H - 6}">${d / 100}</text>`;
     const line = L.map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L'), pk = L.reduce((a, p) => p[1] > a[1] ? p : a, [0, 0]);
     const boss = s.marks.filter(m => m.k === 'boss').map((m, i) => `<g class="boss"><path d="M${X(m.d).toFixed(1)} ${base}V${i ? 24 : 17}"/>${i ? '' : `<text x="${Math.max(34, X(m.d)).toFixed(1)}" y="12">stapler</text>`}</g>`).join('');
-    const loot = s.marks.filter(m => m.k !== 'boss').map(m => `<circle cx="${X(m.d).toFixed(1)}" cy="${base - 5}" r="3.2"/>`).join('');
+    const end = s.fight > 0 ? `<g class="boss"><rect x="${X(s.len).toFixed(1)}" y="16" width="${(X(far) - X(s.len)).toFixed(1)}" height="${base - 16}"/><text x="${X(far).toFixed(1)}" y="12" style="text-anchor:end">shredder</text></g>` : '';
+    const loot = s.marks.filter(m => m.k !== 'boss' && m.k !== 'shredder').map(m => `<circle cx="${X(m.d).toFixed(1)}" cy="${base - 5}" r="3.2"/>`).join('');
     const px = Math.min(W - 60, Math.max(60, X(pk[0]))), wx = Math.min(W - 44, Math.max(52, X(L[wi][0]) - 6));
-    el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Squad size along the ruler: peaked at ${s.peak}, biggest loss ${worst}"><rect class="rule" x="0" y="${base}" width="${W}" height="${H - base}"/><g class="ticks">${t}</g><g class="nums">${n}<text x="${W - 12}" y="${H - 6}">m</text></g>${boss}<path class="area" d="M${X(0)} ${base}L${line}V${base}Z"/><path class="line" d="M${line}"/><g class="loot">${loot}</g><text class="peak" x="${px.toFixed(1)}" y="${Math.max(12, Y(pk[1]) - 5).toFixed(1)}">${s.peak} at your peak</text>${worst > 3 && Math.abs(wx - px) > 70 ? `<text class="worst" x="${wx.toFixed(1)}" y="${Math.min(base - 14, Y(L[wi][1]) - 14).toFixed(1)}">lost ${worst} here</text>` : ''}</svg>`;
+    el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Squad size along the ruler: peaked at ${s.peak}, biggest loss ${worst}"><rect class="rule" x="0" y="${base}" width="${W}" height="${H - base}"/>${end}<g class="ticks">${t}</g><g class="nums">${n}<text x="${W - 12}" y="${H - 6}">m</text></g>${boss}<path class="area" d="M${X(0)} ${base}L${line}V${base}Z"/><path class="line" d="M${line}"/><g class="loot">${loot}</g><text class="peak" x="${px.toFixed(1)}" y="${Math.max(12, Y(pk[1]) - 5).toFixed(1)}">${s.peak} at your peak</text>${worst > 3 && Math.abs(wx - px) > 70 ? `<text class="worst" x="${wx.toFixed(1)}" y="${Math.min(base - 14, Y(L[wi][1]) - 14).toFixed(1)}">lost ${worst} here</text>` : ''}</svg>`;
   }
 
   // ------------------------------------------------------------------ words on screen
@@ -182,10 +202,10 @@
     for (const p of s.parcels) if (p.z > -45 && p.z < 3) tagAt(n++, p.x, 2.6, p.z - 0.6, SHORT[p.kind](p.amount), 'tape tag ' + p.kind);
     for (const f of s.foes) if (f.type === 'clip' && f.z > -45 && f.z < 2 && n < 12) tagAt(n++, f.x, 2.7, f.z, String(Math.ceil(f.hp)), 'tape tag foe');
     for (let i = n; i < tags.length; i++) tags[i].hidden = true;
-    $('dist').textContent = metres(s.dist);
+    $('dist').textContent = metres(s.dist); const p = s.desk ? (s.dist / s.len).toFixed(3) : 0; if (shown.p !== p) { shown.p = p; $('dist').style.setProperty('--p', p); $('dist').classList.toggle('endless', !s.desk); }
     const h = Sim.haul(s); if (shown.haul !== h) { $('purse-n').textContent = h; if (h > (shown.haul || 0) + 1) again($('purse'), 'up'); shown.haul = h; }
     offers();
-    const B = s.boss, bar = $('boss'); bar.hidden = !B || B.mode === 'dead' || B.mode === 'leave'; if (B) $('boss-fill').style.width = (100 * B.hp / B.max).toFixed(1) + '%';
+    const B = s.boss, bar = $('boss'); bar.hidden = !B || B.mode === 'dead' || B.mode === 'leave' || B.mode === 'sleep'; if (B && shown.boss !== B.kind) { shown.boss = B.kind; $('boss-name').textContent = B.kind; bar.classList.toggle('acts', B.kind === 'shredder'); } if (B) $('boss-fill').style.width = (100 * B.hp / B.max).toFixed(1) + '%';
     kit();
   }
 
@@ -199,11 +219,16 @@
       else if (e.k === 'glue') { toast('Stuck back together', 'recruits'); slowmo = 0.25; }
       else if (e.k === 'gate') toast(e.kind === 'guns' ? 'Guns up' : e.n < 0 ? '\u2212' + -e.n + ' soldiers' : e.n ? '+' + e.n + ' soldiers' : 'Squad full', e.n < 0 ? 'red' : 'recruits');
       else if (e.k === 'manDown') { pain = Math.min(1, pain + 0.4); if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) { /* not allowed here */ } }
-      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shots go through sticky notes and raise the number. Then walk through it.'); if (s.parcels.some(p => p.kind === 'brass')) hint('brass', 'Brass is no use on this run, but it buys perks that last.'); if (e.n === 3) hint('pick', 'Two parcels, one behind the other. Take one, or be quick and take both.'); }
+      else if (e.k === 'wave') { if (e.n === 1) hint('parcel', 'Shoot the parcel down to 0 to open it, or stop the pins. Your call.'); if (e.n === 2) hint('note', 'Shots go through sticky notes and raise the number. Then walk through it.'); if (s.parcels.some(p => p.kind === 'brass')) hint('brass', 'Brass is no use on this run, but it buys perks that last.'); if (e.n === 3) hint('pick', 'Two parcels, one behind the other. Take one, or be quick and take both.'); if (e.n === 5 && s.desk) hint('goal', 'There\u2019s a shredder at 20\u00a0m. Bring as many soldiers as you can.'); }
       else if (e.k === 'bossIn') { toast('Stapler!', 'red'); }
       else if (e.k === 'aim') hint('aim', 'Red ink: staples are coming down that lane. Move!');
       else if (e.k === 'bossDie') { toast('Stapler jammed', 'recruits'); toast('+' + e.n + ' brass', 'brass'); stash(); }
       else if (e.k === 'bossEmpty') toast('Out of staples');
+      else if (e.k === 'shredIn') { stash(); hint('shred', 'It can only be hurt through an open mouth. Shoot it, then move before it fires.'); }
+      else if (e.k === 'gape') { if (e.both) toast('Both mouths!', 'red'); }
+      else if (e.k === 'shredJam') { toast(s.boss.act < 2 ? 'Jammed!' : 'Jammed again!', 'recruits'); if (e.n) toast('+' + e.n + ' coughed up', 'recruits'); }
+      else if (e.k === 'won') { s.had = career.left[s.desk] || 0; s.next = Perks.clear(career, s.desk, Sim.strength(s)); Perks.reach(career, s.desk, s.len); keep();      // it counts from this moment, even if the page closes during the fanfare
+        const run = s, later = (ms, k) => setTimeout(() => { if (run === s && mode === 'play') Sound.play({ k }); }, ms); slowmo = 0.35; toast('Shredder jammed', 'recruits'); toast('+' + e.n + ' brass', 'brass'); stash(); say(''); later(1500, 'fanfare'); later(3400, 'crash'); }
       else if (e.k === 'promote') hint('rank', 'The ruler is full, so recruits now turn soldiers bronze. A bronze one counts as two.');
       else if (e.k === 'over') { const run = s; slowmo = 0.3; setTimeout(() => { if (run === s) finish(); }, 1500); }
     }
@@ -219,9 +244,10 @@
       const n = dt > 0.026 ? 2 : 1, h = dt * slowmo / n;
       for (let i = 0; i < n; i++) { Sim.step(s, h); view.handle(s.ev); react(s.ev); }
     }
-    const c = mode === 'menu' ? 1 : 0; view.cine += (c - view.cine) * Math.min(1, dt * 3.2);
+    if (mode === 'play' && s.won && s.wonT > 5.2) finish();
+    const c = mode === 'menu' ? 1 : 0, up = c || (s.won ? -1 : 0); view.cine += (c - view.cine) * Math.min(1, dt * 3.2); view.lift += (up - view.lift) * Math.min(1, dt * (s.won ? 5 : 3.2));
     pain = Math.max(0, pain - dt * 1.7); $('hurt').style.opacity = (calm ? pain * 0.5 : pain).toFixed(2);   // swells and fades, never strobes
-    if (mode === 'play') { let near = 0; for (const f of s.foes) if (f.z > -20 && f.z < 1) near++; Sound.heat(Math.min(1, near / 14 + (s.boss ? 0.6 : 0))); Sound.tickDrums(); }
+    if (mode === 'play') { let near = 0; for (const f of s.foes) if (f.z > -20 && f.z < 1) near++; Sound.heat(Math.min(1, near / 14 + (s.boss ? 0.6 : 0))); Sound.tickDrums(); const B = s.boss; Sound.hum(!B || B.kind !== 'shredder' || s.won || s.over ? 0 : B.mode === 'sleep' ? 0.35 * Math.max(0, 1 + (B.z + 25) / 75) : B.mode === 'jam' ? 0.15 : B.mode === 'open' ? 1.25 : 0.9); }
   }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -235,12 +261,11 @@
     const fit = () => view.resize(innerWidth, innerHeight, devicePixelRatio || 1); fit(); addEventListener('resize', fit);
     calm = matchMedia('(prefers-reduced-motion: reduce)').matches; view.calm = calm;
     Sound.on = store.get('sound', true); if (!Sound.on) { $('mute').setAttribute('aria-pressed', 'true'); $('mute').setAttribute('aria-label', 'Turn sound on'); }
-    if (best > 0) $('start-best').textContent = 'Your best: ' + metres(best);
-    backPay(); nudge();
+    backPay(); nudge(); pick();
     addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'arrowleft' || k === 'a') keys = -1; else if (k === 'arrowright' || k === 'd') keys = 1; else if (k === 'm') mute(); else if (k === 'escape' && mode === 'perks') closePerks(); else if (k === 'p' || k === 'escape') pause(mode === 'play'); else if ((k === ' ' || k === 'enter') && (mode === 'menu' || mode === 'over') && e.target.tagName !== 'BUTTON') begin(); else return; e.preventDefault(); });
+    addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (mode === 'menu' && (k === 'arrowleft' || k === 'arrowright')) { if (!$('start').classList.contains('new')) pick(k === 'arrowleft' ? -1 : 1); } else if (k === 'arrowleft' || k === 'a') keys = -1; else if (k === 'arrowright' || k === 'd') keys = 1; else if (k === 'm') mute(); else if (k === 'escape' && mode === 'perks') closePerks(); else if (k === 'p' || k === 'escape') pause(mode === 'play'); else if ((k === ' ' || k === 'enter') && (mode === 'menu' || mode === 'over') && e.target.tagName !== 'BUTTON') toBattle(); else return; e.preventDefault(); });
     addEventListener('keyup', e => { const k = e.key.toLowerCase(); if ((keys < 0 && (k === 'arrowleft' || k === 'a')) || (keys > 0 && (k === 'arrowright' || k === 'd'))) { keys = 0; if (s) s.tx = s.x; } });
-    $('go').onclick = $('again').onclick = $('perks-go').onclick = begin; document.querySelectorAll('.to-perks').forEach(b => { b.onclick = openPerks; }); $('perks-close').onclick = closePerks; $('refund').onclick = refund; $('pause').onclick = () => { Sound.play({ k: 'ui' }); pause(mode === 'play'); }; $('resume').onclick = () => pause(false); $('mute').onclick = () => { Sound.wake(); mute(); Sound.play({ k: 'ui' }); };
+    $('go').onclick = toBattle; $('again').onclick = $('perks-go').onclick = begin; $('pick-back').onclick = () => pick(-1); $('pick-next').onclick = () => pick(1); $('home').onclick = home; document.querySelectorAll('.to-perks').forEach(b => { b.onclick = openPerks; }); $('perks-close').onclick = closePerks; $('refund').onclick = refund; $('pause').onclick = () => { Sound.play({ k: 'ui' }); pause(mode === 'play'); }; $('resume').onclick = () => pause(false); $('mute').onclick = () => { Sound.wake(); mute(); Sound.play({ k: 'ui' }); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) { stash(); pause(true); prev = 0; } }); addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('resize', () => { if (mode === 'over') chart(); });
     $('quit').onclick = () => { Sound.wake(); finish(); };
@@ -248,7 +273,7 @@
     document.querySelectorAll('.share').forEach(b => { b.onclick = share; });
     demo(); show('menu');
     document.body.classList.add('ready'); requestAnimationFrame(frame);
-    root.game = { get s() { return s; }, get mode() { return mode; }, get career() { return career; }, view, tick, begin, finish, openPerks, step(dt, blind) { tick(dt); view.draw(s, dt, blind); if (mode === 'play' && !blind) words(); } };
+    root.game = { get s() { return s; }, get mode() { return mode; }, get career() { return career; }, view, tick, begin, finish, openPerks, pick, home, step(dt, blind) { tick(dt); view.draw(s, dt, blind); if (mode === 'play' && !blind) words(); } };
   }
 
   // The lettering is drawn into textures, so wait for the fonts, but not for long.

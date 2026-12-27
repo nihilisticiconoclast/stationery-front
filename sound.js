@@ -1,7 +1,7 @@
 /* sound.js: every noise is made on the spot from hiss and hums, so there are no audio files to load. */
 (function (root) {
   'use strict';
-  let ctx = null, out = null, hiss = null, on = true, drums = false, beat = 0, nextAt = 0, heat = 0;
+  let ctx = null, out = null, hiss = null, on = true, drums = false, beat = 0, nextAt = 0, heat = 0, motor = null, turning = 0;
   const last = {};
 
   function wake() {                               // browsers only allow sound after a tap
@@ -59,6 +59,15 @@
     perk: [300, t => [587, 740, 880, 1175].forEach((f, i) => tone(t + i * 0.075, f, 0, 0.24, 'triangle', 0.13))],
     chunk: [60, t => { noise(t, 0.06, 'lowpass', 900, 1, 0.5, 200); tone(t, 150, 62, 0.10, 'square', 0.16); noise(t + 0.10, 0.05, 'bandpass', 2300, 1.6, 0.22); tone(t + 0.10, 420, 260, 0.05, 'triangle', 0.10); [784, 1175].forEach((f, i) => tone(t + 0.2 + i * 0.07, f, 0, 0.18, 'triangle', 0.09)); }],
     nope: [120, t => { tone(t, 190, 150, 0.09, 'square', 0.06); tone(t + 0.11, 170, 130, 0.11, 'square', 0.06); }],
+    shredIn: [500, t => { noise(t, 1.2, 'lowpass', 160, 1.5, 0.5, 900); tone(t, 40, 110, 1.1, 'sawtooth', 0.16); [0.1, 0.5, 0.9].forEach(d => { tone(t + d, 104, 98, 0.32, 'sawtooth', 0.12); tone(t + d, 156, 147, 0.32, 'sawtooth', 0.08); }); }],
+    gape: [120, t => { noise(t, 0.16, 'bandpass', 700, 1.2, 0.22, 1700); tone(t, 330, 494, 0.12, 'square', 0.045); tone(t + 0.13, 494, 0, 0.10, 'square', 0.045); }],
+    chew: [60, t => { noise(t, 0.04, 'bandpass', R(1700, 2600), 2, 0.08); tone(t, R(700, 900), 420, 0.04, 'square', 0.018); }],
+    shred: [120, t => { noise(t, 0.55, 'bandpass', 2600, 0.7, 0.42, 700); noise(t, 0.30, 'lowpass', 500, 1, 0.35, 90); }],
+    shredJam: [400, t => { for (let i = 0; i < 6; i++) { noise(t + i * 0.07, 0.05, 'bandpass', 900 - i * 90, 2, 0.28); tone(t + i * 0.07, 210 - i * 22, 90, 0.06, 'square', 0.10); } tone(t + 0.4, 120, 34, 0.5, 'sine', 0.32); [523, 659, 784].forEach((f, i) => tone(t + 0.6 + i * 0.08, f, 0, 0.2, 'triangle', 0.12)); }],
+    won: [500, t => { noise(t, 1.1, 'lowpass', 1600, 0.7, 0.55, 70); tone(t, 150, 26, 1.0, 'sine', 0.5); for (let i = 0; i < 9; i++) noise(t + 0.15 + i * 0.12, 0.06, 'bandpass', R(500, 1500), 2, 0.25); }],
+    fanfare: [500, t => [[0, 523, 0.16], [0.17, 523, 0.10], [0.28, 523, 0.10], [0.39, 659, 0.30], [0.70, 523, 0.14], [0.85, 659, 0.14], [1.00, 784, 0.9]].forEach(([d, f, l]) => { for (const [k, v] of [[1, 0.13], [0.75, 0.08], [0.5, 0.07]]) { tone(t + d, f * k, 0, l, 'sawtooth', v * 0.55); tone(t + d, f * k, 0, l, 'triangle', v); } })],
+    crash: [500, t => { noise(t, 0.7, 'lowpass', 900, 0.7, 0.42, 60); tone(t, 90, 24, 0.6, 'sine', 0.42); for (let i = 0; i < 6; i++) tone(t + 0.1 + i * R(0.05, 0.09), R(700, 1900), 0, 0.12, 'triangle', 0.035); }],
+    stamp: [200, t => { noise(t, 0.08, 'lowpass', 700, 1, 0.6, 120); tone(t, 130, 48, 0.16, 'sine', 0.5); }],
     ui: [40, t => { noise(t, 0.03, 'highpass', 2200, 0.8, 0.14); tone(t, 700, 500, 0.05, 'triangle', 0.08); }],
   };
 
@@ -82,8 +91,21 @@
     }
   }
 
+  // the shredder's motor: a hum and some rattle that never quite stop while it's running
+  function hum(v) {
+    v = Math.round(v * 20) / 20; if (!ctx || v === turning) return; turning = v;
+    if (!motor) {
+      const g = ctx.createGain(), lp = ctx.createBiquadFilter(), n = ctx.createBufferSource(), nb = ctx.createBiquadFilter(), ng = ctx.createGain(), am = ctx.createOscillator(), ag = ctx.createGain();
+      g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(g); g.connect(out);
+      for (const f of [55, 55.7, 110.4]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); }
+      n.buffer = hiss; n.loop = true; nb.type = 'bandpass'; nb.frequency.value = 1150; nb.Q.value = 1.2; ng.gain.value = 0.16; am.frequency.value = 27; ag.gain.value = 0.12; am.connect(ag); ag.connect(ng.gain); n.connect(nb); nb.connect(ng); ng.connect(g); n.start(); am.start();
+      motor = g;
+    }
+    motor.gain.setTargetAtTime(v * 0.014, ctx.currentTime, 0.12);
+  }
+
   root.Sound = {
-    wake, play, tickDrums,
+    wake, play, tickDrums, hum,
     march(v) { drums = v; beat = 0; }, heat(v) { heat = v; },
     get on() { return on; }, set on(v) { on = v; if (out) out.gain.setTargetAtTime(v ? 1.5 : 0, ctx.currentTime, 0.02); },
     sleep() { if (ctx && ctx.state === 'running') ctx.suspend(); },

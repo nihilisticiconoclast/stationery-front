@@ -25,6 +25,9 @@
   ];
   const by = {}; for (const p of LIST) by[p.id] = p;
 
+  // The desks, in the order they're unlocked. 0 has no shredder and never ends. How hard each one is lives in TUNE in sim.js.
+  const DESKS = ['Endless', 'The craft table', 'The study', 'The night shift'], LAST = DESKS.length - 1;
+
   // The words for having `to` levels of a perk, split round the number. If you already have some, it says what changes.
   function words(id, to, from) {
     const p = by[id], top = P[id][1] + Sim.TUNE.field; to = Math.min(to, top);
@@ -34,8 +37,9 @@
   }
 
   // ------------------------------------------------------------------ a career: what's kept between runs
-  // perks: levels you own. found: what's on sale to you.
-  const fresh = () => { const c = { v: 1, brass: 0, perks: {}, found: {}, runs: 0, earned: 0 }; for (const p of LIST) if (p.sale) c.found[p.id] = 1; return c; };
+  // perks: levels you own. found: what's on sale to you. open: the furthest desk you've unlocked. at: the one you're playing.
+  // wins: times each desk was cleared. best: cm reached on each. left: most soldiers left after clearing each.
+  const fresh = () => { const c = { v: 2, brass: 0, perks: {}, found: {}, runs: 0, earned: 0, open: 1, at: 1, wins: {}, best: {}, left: {} }; for (const p of LIST) if (p.sale) c.found[p.id] = 1; return c; };
   function tidy(raw) {                             // whatever was saved, made safe to use
     const c = fresh(), int = (x, most) => (Number.isFinite(x) && x > 0 ? Math.min(Math.floor(x), most) : 0);
     if (!raw || typeof raw !== 'object') return c;
@@ -44,6 +48,8 @@
       const l = int(raw.perks && raw.perks[p.id], P[p.id][1]); if (l) c.perks[p.id] = l;
       if (l || (raw.found && raw.found[p.id])) c.found[p.id] = 1;
     }
+    for (const k of ['wins', 'best', 'left']) for (let d = 0; d <= LAST; d++) { const v = int(raw[k] && raw[k][d], 1e7); if (v) c[k][d] = v; }
+    c.open = Math.max(1, int(raw.open, LAST)); if (Number.isInteger(raw.at) && canPlay(c, raw.at)) c.at = raw.at;
     return c;
   }
   const level = (c, id) => c.perks[id] || 0;
@@ -59,6 +65,14 @@
   function find(c, id) { const first = !onSale(c, id); c.found[id] = 1; return first; }      // true if it has just gone on sale
   function bank(c, got) { c.brass += got; c.earned += got; c.runs++; }
 
-  const Perks = { LIST, by, words, fresh, tidy, level, onSale, price, canBuy, buy, spent, refund, find, bank };
+  const canPlay = (c, d) => (d ? d <= c.open : !!(c.best[0] || c.wins[1]));       // endless opens with the first win, or if you'd already played it
+  function reach(c, d, cm) { if (cm <= (c.best[d] || 0) || cm < 30) return false; c.best[d] = Math.round(cm); return true; }   // true if it's a record
+  function clear(c, d, left) {                                                    // returns the desk this unlocks, if any
+    c.wins[d] = (c.wins[d] || 0) + 1; c.left[d] = Math.max(c.left[d] || 0, left);
+    if (d !== c.open || d >= LAST) return 0;
+    return (c.at = ++c.open);
+  }
+
+  const Perks = { LIST, DESKS, by, words, fresh, tidy, level, onSale, price, canBuy, buy, spent, refund, find, bank, canPlay, reach, clear };
   if (typeof module !== 'undefined' && module.exports) module.exports = Perks; else root.Perks = Perks;
 })(typeof self !== 'undefined' ? self : this);

@@ -24,11 +24,12 @@
 <style>
 /* Everything written on screen is made of stationery: label-maker tape for the game talking to you,
    sticky notes for things you press, a manila folder for the report at the end. One look, day or night. */
-:root{color-scheme:light;--haze:#b9dccb;--mat:#4d9180;--manila:#f1d9a0;--manila-dark:#dcbb74;--paper:#fbf6e6;--ink:#33241a;--soft:#6d5238;--red:#cf2f22;--army:#3f8330;--note:#ffe066;
+:root{color-scheme:light;--haze:#b9dccb;--veil:185,220,203;--shade:77,145,128;--on:#33241a;--halo:255,255,255;--mat:#4d9180;--manila:#f1d9a0;--manila-dark:#dcbb74;--paper:#fbf6e6;--ink:#33241a;--soft:#6d5238;--red:#cf2f22;--army:#3f8330;--note:#ffe066;
 --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);
 --tape:"Sometype Mono","Menlo",monospace;--marker:"Permanent Marker","Comic Sans MS",cursive;--type:"Courier Prime","Courier New",monospace}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--haze)}
+body[data-desk="2"]{--veil:237,211,166;--shade:122,66,40}body[data-desk="3"]{--veil:74,61,82;--shade:44,34,52;--on:#fbf6e6;--halo:30,20,38}
 body{font:16px/1.4 var(--type);color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 [hidden]{display:none!important}
@@ -57,11 +58,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 body:not([data-mode=play]) #tags,body:not([data-mode=play]) #kit,body:not([data-mode=play]) #hud,body:not([data-mode=play]) #hint,body:not([data-mode=play]) #field,body:not([data-mode=play]) #offer{display:none}
 body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 #hud{position:fixed;inset:0 0 auto;padding:calc(12px + var(--t)) max(12px,var(--r)) 0 max(12px,var(--l));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
-#dist{font-size:17px;margin-top:7px;text-transform:none}
-#purse{display:flex;align-items:center;gap:5px;margin:8px 0 0 2px;font:700 18px/1 var(--type);color:var(--ink);text-shadow:0 0 3px rgba(255,255,255,.85),0 0 1px #fff}#purse .coin{width:20px;height:20px}#purse.up{animation:up .4s}
+#dist{position:relative;font-size:17px;margin-top:7px;text-transform:none}#dist::before,#dist::after{content:"";position:absolute;left:0;bottom:-6px;height:5px;width:100%;background:#1f1b16;opacity:.32}#dist::after{width:calc(var(--p)*100%);background:var(--red);opacity:1}#dist.endless::before,#dist.endless::after{display:none}
+#purse{display:flex;align-items:center;gap:5px;margin:8px 0 0 2px;font:700 18px/1 var(--type);color:var(--on);text-shadow:0 0 3px rgba(var(--halo),.85),0 0 1px rgb(var(--halo))}#purse .coin{width:20px;height:20px}#purse.up{animation:up .4s}
 #boss{flex:1;display:flex;flex-direction:column;gap:5px;max-width:420px;margin:7px auto 0}
 #boss div{height:12px;border-radius:2px;background:rgba(51,36,26,.3);overflow:hidden}
-#boss i{display:block;height:100%;width:100%;background:var(--red)}
+@media(min-aspect-ratio:1/1){#boss{max-width:clamp(150px,20vw,250px);margin:4px auto 0 6px}}
+#boss i{display:block;height:100%;width:100%;background:var(--red)}#boss div{position:relative}#boss.acts div::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(33.33% - 1.5px),#fbf6e6 calc(33.33% - 1.5px) calc(33.33% + 1.5px),transparent calc(33.33% + 1.5px) calc(66.66% - 1.5px),#fbf6e6 calc(66.66% - 1.5px) calc(66.66% + 1.5px),transparent calc(66.66% + 1.5px))}
 #btns{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
 .knob{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#4b3107;background:radial-gradient(circle at 34% 28%,#fff0b8 0 6%,#f6cf63 26%,#e0a42b 62%,#b67c17 100%);box-shadow:0 0 0 2px rgba(122,80,10,.35) inset,0 3px 6px rgba(24,48,38,.35)}
 .knob:active{transform:translateY(1px) scale(.97)}
@@ -89,7 +91,7 @@ body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 <div id="hurt"></div>
 <div id="hud">
   <div><span class="tape" id="dist">0.00 m</span><p id="purse"><i class="coin"></i><span id="purse-n">0</span></p></div>
-  <div id="boss" hidden><span><span class="tape red">Stapler</span></span><div><i id="boss-fill"></i></div></div>
+  <div id="boss" hidden><span><span class="tape red" id="boss-name">Stapler</span></span><div><i id="boss-fill"></i></div></div>
   <div id="btns">
     <button class="knob" id="mute" aria-pressed="false" aria-label="Turn sound off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="on" d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <button class="knob" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
@@ -105,12 +107,14 @@ body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 section{position:fixed;inset:0;display:none}
 body[data-mode=menu] #start{display:flex}body[data-mode=over] #over{display:grid}body[data-mode=paused] #paused{display:grid}
 #start{flex-direction:column;align-items:center;justify-content:space-between;padding:calc(clamp(18px,5.5vh,56px) + var(--t)) 20px calc(clamp(20px,4.5vh,44px) + var(--b))}
-#start{background:linear-gradient(rgba(185,220,203,.55),rgba(185,220,203,0) 34%)}
+#start{background:linear-gradient(rgba(var(--veil),.55),rgba(var(--veil),0) 34%)}
+.pick{display:flex;align-items:center;gap:0;margin-bottom:16px;width:min(346px,100%);rotate:.4deg}.pick p{flex:1;margin:0 -10px;padding:9px 16px 8px;background:var(--paper);box-shadow:0 2px 6px rgba(24,48,38,.28);text-align:center;line-height:1.25}.pick .knob{position:relative;z-index:1;flex:none}.pick b{display:block;font-size:18px}.pick span{font-size:15px;color:var(--soft);display:block;text-wrap:balance}.new .pick,#start:not(.new) .how{display:none}
+.sticky.shut{filter:grayscale(.75) brightness(.93);cursor:default}.sticky.shut:hover{transform:none}
 h1{display:flex;flex-direction:column;align-items:center;font-weight:400;gap:6px}
 h1 .tape{font-size:clamp(31px,9.2vw,58px);padding:.34em .26em .28em .42em;letter-spacing:.14em;border-radius:3px}
 h1 .tape:first-child{rotate:-2.2deg}h1 .tape:last-child{rotate:1.4deg;margin-left:1.6em}
 .slip{background:var(--paper);padding:8px 14px;font-size:16px;line-height:1.3;box-shadow:0 2px 6px rgba(24,48,38,.28);text-align:center}
-h1 + .slip{margin-top:14px;rotate:-.7deg}
+h1 + .slip{margin-top:14px;rotate:-.7deg;font-size:min(16px,4.15vw)}
 #start>div{display:flex;flex-direction:column;align-items:center}
 .sticky{position:relative;width:176px;height:128px;background:linear-gradient(170deg,#f5d44e,#ffe572 22%,#ffe066 70%,#fbd84f);font:44px/1 var(--marker);color:#3a2408;rotate:-3deg;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 14px 16px -8px rgba(24,48,38,.45);border-bottom-right-radius:46px 10px;transition:transform .12s}
 .sticky:hover{transform:translateY(-3px) rotate(1deg)}.sticky:active{transform:translateY(2px) scale(.98)}
@@ -118,7 +122,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 .sticky.blue{width:112px;height:88px;font-size:27px;rotate:2.6deg;color:#0d3b4a;background:linear-gradient(170deg,#6fc7d6,#9be4ef 22%,#8fdfeb 70%,#79d0de);border-bottom-right-radius:30px 8px}
 .sticky .left{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:5px;font:700 17px/1 var(--type)}
 .sticky .can{position:absolute;right:-9px;top:-9px;min-width:26px;height:26px;padding:5px 6px 0;border-radius:13px;background:var(--red);color:#fff;font:700 16px/1 var(--type)}
-.how{margin-top:16px}#start-best{margin-top:8px;font-weight:700;color:var(--ink)}#start-best:empty,#back-pay:empty{display:none}#back-pay{font-weight:700;margin-top:2px;text-align:center}.link{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
+.how{margin-top:16px}#back-pay:empty{display:none}#back-pay{font-weight:700;margin-top:8px;text-align:center;color:var(--on);text-shadow:0 0 3px rgba(var(--halo),.7)}.link{min-height:44px;padding:0 12px;text-decoration:underline;text-underline-offset:3px}
 .mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
 #loading{position:fixed;left:0;right:0;bottom:22%;text-align:center;font-size:17px;padding:0 24px}.ready #loading{display:none}body:not(.ready) .sticky,body:not(.ready) .how{visibility:hidden}
 @media(min-aspect-ratio:1/1){#start{flex-direction:row;align-items:flex-end;padding-inline:max(clamp(24px,5vw,80px),var(--l)) max(clamp(24px,5vw,80px),var(--r))}#start>div:first-child{align-self:flex-start;align-items:flex-start}h1{align-items:flex-start}h1 .tape{font-size:clamp(30px,5.2vw,74px)}}
@@ -129,9 +133,9 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
     <p class="slip">Toy soldiers v. the desk drawer</p>
   </div>
   <div>
+    <div class="pick" id="pick"><button class="knob" id="pick-back" aria-label="Previous desk"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p aria-live="polite"><b id="pick-name"></b><span id="pick-note"></span></p><button class="knob" id="pick-next" aria-label="Next desk"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="notes"><button class="sticky" id="go">March</button><button class="sticky blue to-perks">Perks</button></div>
     <p class="slip how"><span class="touch">Drag to steer.</span><span class="mouse">Steer with the mouse or arrow keys.</span> They shoot.</p>
-    <p id="start-best"></p>
     <p id="back-pay"></p>
     <button class="link share">Share this game</button>
   </div>
@@ -139,7 +143,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 <p id="loading">Tipping out the toy box&hellip;</p>
 
 <style>
-#over,#paused{place-items:center;padding:calc(16px + var(--t)) max(16px,var(--r)) calc(16px + var(--b)) max(16px,var(--l));background:rgba(77,145,128,.42);overflow:auto}
+#over,#paused{place-items:center;padding:calc(16px + var(--t)) max(16px,var(--r)) calc(16px + var(--b)) max(16px,var(--l));background:rgba(var(--shade),.42);overflow:auto}
 .folder{width:min(640px,100%);position:relative;margin-top:34px;padding:20px clamp(16px,4vw,30px) 26px;background:linear-gradient(#f6e2b1,var(--manila) 30%,#ecd093);border-radius:0 8px 8px 8px;box-shadow:0 1px 0 #fff6da inset,0 18px 40px -10px rgba(24,48,38,.6);animation:file .38s cubic-bezier(.2,.9,.3,1.1)}
 @keyframes file{from{transform:translateY(60px) rotate(2deg);opacity:0}}
 .folder::before{content:attr(data-tab);position:absolute;left:0;top:-31px;height:32px;padding:7px 20px 0 16px;background:#f6e2b1;border-radius:8px 14px 0 0;font:700 15px/1.2 var(--type);color:var(--soft)}
@@ -147,26 +151,29 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
 .folder h2{font:700 clamp(21px,5.6vw,28px)/1.15 var(--type)}
 #end-dist{font:clamp(60px,17vw,92px)/1 "Saira Stencil One",Impact,sans-serif;margin:8px 0 2px}
 #end-best{font-size:16px;color:var(--soft);font-weight:700}
+#cleared{position:absolute;right:clamp(12px,5vw,40px);top:54px;padding:9px 14px 5px;border:5px solid #c4281c;border-radius:9px;color:#c4281c;font:clamp(27px,8vw,44px)/1 "Saira Stencil One",Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase;rotate:-11deg;mix-blend-mode:multiply;opacity:.88;animation:stamped .34s .55s both cubic-bezier(.3,1.5,.6,1)}@keyframes stamped{from{transform:scale(2.8);opacity:0}}
 .stats{display:flex;flex-wrap:wrap;gap:4px 22px;margin:14px 0 10px;font-size:16px}.stats b{font-size:19px}
 #chart{margin:0 -4px}#chart svg{display:block;overflow:visible}
 #chart text{font:700 13px var(--type);fill:var(--ink)}#chart .nums text{text-anchor:middle;font:700 14px "Barlow Condensed",sans-serif}
 #chart .peak,#chart .worst{text-anchor:middle;paint-order:stroke;stroke:#f1d9a0;stroke-width:4px;stroke-linejoin:round}#chart .worst{fill:#b3231a}
 #chart .area{fill:#5d9f49;opacity:.55}#chart .line{fill:none;stroke:#2f6b22;stroke-width:2.4;stroke-linejoin:round}
 #chart .rule{fill:#e9c78a}#chart .ticks path{stroke:var(--ink);stroke-width:1;opacity:.75}
-#chart .boss path{stroke:var(--red);stroke-width:1.6;stroke-dasharray:4 3}#chart .boss text{fill:var(--red);text-anchor:middle}
+#chart .boss rect{fill:var(--red);opacity:.16}#chart .boss path{stroke:var(--red);stroke-width:1.6;stroke-dasharray:4 3}#chart .boss text{fill:var(--red);text-anchor:middle}
 #chart .loot circle{fill:var(--note);stroke:var(--ink);stroke-width:1.4}
 .key{font-size:14px;color:var(--soft);margin-top:6px}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--note);border:1.5px solid var(--ink);margin-right:5px}
-.folder .notes{margin-top:14px}.folder .sticky{width:158px;height:96px;font-size:36px}.folder .sticky.blue{width:116px;height:80px;font-size:25px}
+.folder .home{display:block;margin:8px auto -14px}.folder .notes{margin-top:14px}.folder .sticky{width:158px;height:96px;font-size:36px}.folder .sticky.blue{width:116px;height:80px;font-size:25px}
 #end-brass{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:15px;color:var(--soft);margin:2px 0 10px}#end-brass b{font-size:22px;color:var(--ink)}#end-brass .coin{width:21px;height:21px;margin-right:6px;vertical-align:-.13em}#end-new{font-size:15px;font-weight:700;margin:-4px 0 10px}#end-new:empty{display:none}
 #over{touch-action:pan-y}#paused p{font-size:18px;padding:18px 26px}#paused .sticky{margin:18px auto 0;display:block}#quit{display:block;margin:26px auto 0;min-height:44px}
-@media(min-aspect-ratio:1/1){.folder{width:min(780px,100%)}.folder .notes{position:absolute;right:28px;top:66px;margin:0}}
-@media(max-height:700px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}#end-brass{margin-bottom:6px}.folder .notes{margin-top:8px}.folder .sticky{height:78px;font-size:30px}.folder .sticky.blue{height:68px;font-size:22px}}
+@media(min-aspect-ratio:1/1){.folder{width:min(780px,100%)}.folder .notes{position:absolute;right:28px;top:66px;margin:0}#cleared{right:auto;left:min(290px,37%);top:68px;font-size:31px;border-width:4px}}
+@media(max-height:700px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}#end-brass{margin-bottom:6px}.folder .notes{margin-top:8px}.folder .sticky{height:78px;font-size:30px}.folder .sticky.blue{height:68px;font-size:22px}#cleared{top:35px}}
+@media(max-height:700px) and (max-aspect-ratio:1/1){.folder .notes{position:sticky;bottom:8px;z-index:2}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#toast .tape{animation:none}}
 </style>
 <section id="over">
   <div class="folder" data-tab="After-action report">
     <button class="tab share">Share</button>
     <h2 id="end-title">Overrun</h2>
+    <p id="cleared" hidden>Cleared</p>
     <p id="end-dist">0.00 m</p>
     <p id="end-best"></p>
     <p class="stats"><span><b id="end-kills">0</b> enemies dealt with</span><span><b id="end-open">0</b> parcels opened</span></p>
@@ -175,6 +182,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg}
     <div id="chart"></div>
     <p class="key"><i></i>a pick-up. Height: squad size.</p>
     <div class="notes"><button class="sticky" id="again">Again</button><button class="sticky blue to-perks">Perks</button></div>
+    <button class="link home" id="home">Change desk</button>
   </div>
 </section>
 <section id="paused"><div><p class="slip">Everyone hold still.</p><button class="sticky" id="resume">March</button><button class="slip" id="quit">End this run</button></div></section>
@@ -210,7 +218,7 @@ body[data-mode=perks] #perks{display:block}
 <section id="perks">
   <div id="desk">
     <header><h2><span class="tape">Perks</span></h2><p id="wallet" aria-live="polite"><i class="coin"></i><span id="wallet-n">0</span></p><button class="knob" id="perks-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></button></header>
-    <p class="slip">Brass buys perks, and you keep them for good. You earn it by marching, by jamming staplers and from parcels.</p>
+    <p class="slip">Brass buys perks, and you keep them for good. You earn it by marching, by jamming things and from parcels. Harder desks pay more.</p>
     <div id="cards"></div>
     <p class="slip" id="to-find" style="margin:14px 0 0"></p>
     <button class="link" id="refund"></button>
@@ -221,11 +229,11 @@ body[data-mode=perks] #perks{display:block}
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://unpkg.com/three@0.159.0/build/three.min.js"><\/script>')</script>
 <!-- raise v when these change, so phones fetch the new ones straight away -->
-<script src="sim.js?v=3"></script>
-<script src="perks.js?v=3"></script>
-<script src="toys.js?v=3"></script>
-<script src="scene.js?v=3"></script>
-<script src="sound.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="sim.js?v=4"></script>
+<script src="perks.js?v=4"></script>
+<script src="toys.js?v=4"></script>
+<script src="scene.js?v=4"></script>
+<script src="sound.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

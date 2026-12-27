@@ -114,9 +114,9 @@
         [new T.CylinderGeometry(0.0, 0.105, 0.34, 6), INK.lead, at(0, r * 0.87, -L / 2 - 1.40, -PI / 2, 0, 0)], [cyl(r * 1.02, r * 1.02, 0.7, 14), INK.steelDark, at(0, r * 0.87, L / 2 + 0.3, PI / 2, 0, 0)], [cyl(r * 0.95, r * 0.95, 0.75, 14), INK.pink, at(0, r * 0.87, L / 2 + 0.95, PI / 2, 0, 0)]], 0.25);
     },
     post: () => build([[new T.CylinderGeometry(0.17, 0.17, 3.9, 6), INK.pencil, at(0, 1.95, 0)], [new T.CylinderGeometry(0.05, 0.17, 0.5, 6), '#f0d3a1', at(0, 4.15, 0)], [new T.CylinderGeometry(0, 0.055, 0.16, 6), INK.lead, at(0, 4.47, 0)], [cyl(0.30, 0.36, 0.2, 12), INK.armyDark, at(0, 0.1, 0)]], 0.3),
-    mug() {
+    mug(hex) {
       const o = lathe([[0, 0], [1.75, 0], [1.95, 0.15], [2.0, 0.5], [2.0, 4.1], [1.93, 4.25], [1.80, 4.2], [1.78, 3.6], [0, 3.6]], 28);
-      return build([[o, '#f4efe2'], [cyl(1.77, 1.77, 0.06, 24), '#5b341c', at(0, 3.62, 0)], [new T.TorusGeometry(1.05, 0.24, 8, 18, PI * 1.1), '#f4efe2', at(1.85, 2.2, 0, 0, 0, -PI * 0.55)], [cyl(2.015, 2.015, 0.5, 28), INK.pin, at(0, 1.1, 0)]], 0.25);
+      return build([[o, '#f4efe2'], [cyl(1.77, 1.77, 0.06, 24), '#5b341c', at(0, 3.62, 0)], [new T.TorusGeometry(1.05, 0.24, 8, 18, PI * 1.1), '#f4efe2', at(1.85, 2.2, 0, 0, 0, -PI * 0.55)], [cyl(2.015, 2.015, 0.5, 28), hex || INK.pin, at(0, 1.1, 0)]], 0.25);
     },
     eraser: () => build([[rbox(2.6, 1.3, 2.1, 0.22, 2), INK.pink, at(0, 0.65, 1.02)], [rbox(2.6, 1.3, 2.1, 0.22, 2), INK.blue, at(0, 0.65, -1.02)]], 0.25),
     coins() { const p = []; for (let i = 0; i < 6; i++) p.push([cyl(1.05, 1.05, 0.23, 22), i % 3 ? INK.brass : INK.steel, at((i % 2) * 0.12 - 0.05, 0.12 + i * 0.25, (i % 3) * 0.08)]); return build(p, 0.2); },
@@ -130,13 +130,29 @@
     },
     pad(hex) { const p = []; for (let i = 0; i < 5; i++) p.push([new T.BoxGeometry(3.4, 0.16, 3.4), i % 2 ? hex : '#fff3b8', at(0, 0.08 + i * 0.16, 0, 0, i * 0.012, 0)]); p.push([new T.BoxGeometry(3.4, 0.1, 3.4), hex, at(0, 0.85, 0, 0, 0.07, 0)]); return build(p, 0.12); },
     marker(hex) { return build([[cyl(0.62, 0.62, 5.4, 18), '#fbf6e6', at(0, 0.62, 0, PI / 2, 0, 0)], [cyl(0.66, 0.66, 2.5, 18), hex, at(0, 0.64, -3.6, PI / 2, 0, 0)], [cyl(0.64, 0.64, 0.5, 18), hex, at(0, 0.63, 2.8, PI / 2, 0, 0)], [rbox(0.2, 0.16, 1.9, 0.05), hex, at(0, 1.3, -3.6)]], 0.2); },
-    book() { return build([[rbox(8, 0.28, 10, 0.1), '#d9633f', at(0, 0.14, 0)], [new T.BoxGeometry(7.6, 1.0, 9.6), '#f6ecd2', at(-0.1, 0.72, 0)], [rbox(8, 0.28, 10, 0.1), '#d9633f', at(0, 1.32, 0)], [rbox(0.4, 1.45, 10, 0.14), '#c04f2f', at(-3.95, 0.72, 0)], [new T.BoxGeometry(4.2, 0.03, 2.2), '#f6ecd2', at(0.2, 1.475, -1.5)]], 0.2); },
+    book(a, b) { a = a || '#d9633f'; b = b || '#c04f2f'; return build([[rbox(8, 0.28, 10, 0.1), a, at(0, 0.14, 0)], [new T.BoxGeometry(7.6, 1.0, 9.6), '#f6ecd2', at(-0.1, 0.72, 0)], [rbox(8, 0.28, 10, 0.1), a, at(0, 1.32, 0)], [rbox(0.4, 1.45, 10, 0.14), b, at(-3.95, 0.72, 0)], [new T.BoxGeometry(4.2, 0.03, 2.2), '#f6ecd2', at(0.2, 1.475, -1.5)]], 0.2); },
     paperball() {
       const g = new T.IcosahedronGeometry(1.35, 2), p = g.attributes.position, v = V();
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 5.1 + v.y * 3.3) * Math.cos(v.z * 4.7 - v.x * 2.1) * 0.16 + Math.sin(v.y * 7.7 + v.z * 5.9) * 0.08; v.multiplyScalar(1 + n); p.setXYZ(i, v.x, v.y + 1.15, v.z); }
       g.computeVertexNormals(); return build([[g, INK.paper]], 0.25);
     },
     tin() { return build([[cyl(1.7, 1.7, 1.1, 30), INK.pin, at(0, 0.55, 0)], [cyl(1.78, 1.78, 0.42, 30), '#f6ecd2', at(0, 1.25, 0)], [cyl(1.2, 1.2, 0.05, 24), INK.pin, at(0, 1.47, 0)], [cyl(0.7, 0.7, 0.06, 20), '#f6ecd2', at(0, 1.49, 0)]], 0.22); },
+    inkwell() {                                                                                  // with a quill in it
+      const p = [[rbox(2.9, 2.0, 2.9, 0.4, 2), '#2f3b45', at(0, 1.0, 0)], [cyl(0.72, 0.9, 0.7, 18), '#2f3b45', at(0, 2.25, 0)], [cyl(0.86, 0.86, 0.3, 18), INK.brass, at(0, 2.66, 0)], [cyl(0.6, 0.6, 0.05, 16), '#14181c', at(0, 2.83, 0)]];
+      p.push([limb(V(0.1, 2.4, 0), V(1.9, 7.4, -0.5), 0.07), '#efe6d2']); const f = new T.SphereGeometry(1, 10, 8); p.push([f, '#fbf6e6', at(1.55, 6.3, -0.38, 0.1, 0, -0.35, 0.62, 2.5, 0.10)]);
+      return build(p, 0.2);
+    },
+    watch() { const p = [[cyl(1.75, 1.75, 0.5, 34), INK.brass, at(0, 0.25, 0)], [cyl(1.5, 1.5, 0.06, 30), '#fbf6e6', at(0, 0.53, 0)], [cyl(0.34, 0.34, 0.5, 12), INK.brassDark, at(0, 0.25, -1.95, PI / 2, 0, 0)], [new T.TorusGeometry(0.5, 0.1, 7, 18), INK.brass, at(0, 0.25, -2.6, PI / 2, 0, 0)], [new T.BoxGeometry(0.12, 0.05, 1.1), INK.ink, at(0.02, 0.58, -0.5)], [new T.BoxGeometry(0.75, 0.05, 0.14), INK.ink, at(0.34, 0.58, 0.05, 0, 0.5, 0)]]; for (let i = 0; i < 12; i++) p.push([new T.BoxGeometry(0.08, 0.04, i % 3 ? 0.18 : 0.32), INK.ink, at(Math.sin(i * PI / 6) * 1.25, 0.57, Math.cos(i * PI / 6) * 1.25, 0, i * PI / 6, 0)]); return build(p, 0.15); },
+    envelope() { return build([[new T.BoxGeometry(6.2, 0.10, 4.0), '#f3e3bd', at(0, 0.05, 0)], [new T.BoxGeometry(6.2, 0.05, 4.0), '#fbf0d2', at(0.25, 0.13, 0.2, 0, 0.09, 0)], [new T.CylinderGeometry(0.01, 3.1, 0.02, 3, 1), '#ead6a8', at(0.25, 0.17, -0.6, 0, 0.09 + PI, 0, 1.0, 1, 0.62)], [cyl(0.55, 0.62, 0.18, 14), '#a8281f', at(0.25, 0.22, 0.42)], [cyl(0.36, 0.36, 0.05, 10), '#c23a2f', at(0.25, 0.33, 0.42)]], 0); },
+    pen() { return build([[cyl(0.42, 0.36, 4.6, 16), '#24303a', at(0, 0.44, 0.6, PI / 2, 0, 0)], [cyl(0.46, 0.46, 0.3, 16), INK.brass, at(0, 0.44, -1.8, PI / 2, 0, 0)], [cyl(0.30, 0.36, 1.1, 14), '#14181c', at(0, 0.44, -2.45, -PI / 2, 0, 0)], [new T.CylinderGeometry(0.03, 0.27, 1.2, 5), INK.brass, at(0, 0.40, -3.55, -PI / 2, 0, 0, 1, 1, 0.45)], [rbox(0.16, 0.12, 1.9, 0.04), INK.brass, at(0, 0.90, 1.9)]], 0.2); },
+    can(hex) { return build([[cyl(1.35, 1.35, 4.3, 26), hex || '#d8508a', at(0, 2.35, 0)], [cyl(1.12, 1.35, 0.3, 26), INK.steel, at(0, 4.65, 0)], [cyl(1.35, 1.12, 0.3, 26), INK.steel, at(0, 0.15, 0)], [cyl(1.365, 1.365, 1.0, 26), '#fbf6e6', at(0, 2.6, 0)], [cyl(1.0, 1.0, 0.05, 20), INK.steelDark, at(0, 4.79, 0)], [rbox(0.35, 0.06, 0.7, 0.02), INK.steel, at(0, 4.85, 0.2)]], 0.2); },
+    clock() { return build([[rbox(6.4, 2.9, 2.6, 0.35, 2), '#26222b', at(0, 1.5, 0)], [rbox(5.6, 1.9, 0.12, 0.04), '#120d12', at(0, 1.55, 1.30)], [rbox(1.6, 0.22, 0.7, 0.08), '#a59cb0', at(0, 3.0, 0)]], 0.2); },
+    scrunch() {                                                                                  // a ball of paper that rolls, so it's centred on the origin
+      const g = new T.IcosahedronGeometry(0.8, 2), p = g.attributes.position, v = V();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = Math.sin(v.x * 8.1 + v.y * 5.3) * Math.cos(v.z * 7.7 - v.x * 3.1) * 0.15 + Math.sin(v.y * 12.7 + v.z * 9.9) * 0.08; v.multiplyScalar(1 + n); p.setXYZ(i, v.x, v.y, v.z); }
+      const f = g.toNonIndexed(); f.computeVertexNormals(); return build([[f, INK.paper], [new T.BoxGeometry(0.5, 0.02, 0.05), '#7d93b0', at(0.1, 0.80, 0.1, 0.2, 0.4, 0)], [new T.BoxGeometry(0.6, 0.02, 0.05), '#7d93b0', at(-0.05, 0.79, -0.12, 0, 0.4, 0.1)], [new T.BoxGeometry(0.05, 0.5, 0.02), '#7d93b0', at(0.2, -0.1, 0.78, 0, 0, 0.7)], [new T.BoxGeometry(0.05, 0.6, 0.02), '#7d93b0', at(-0.12, 0.1, -0.79, 0, 0, 0.6)]], 0);
+    },
+    ribbon: () => build([[new T.BoxGeometry(0.40, 0.03, 4.6), '#ffffff', at(0, 0, 0)], [new T.BoxGeometry(0.22, 0.034, 0.9), '#8fa3bd', at(0, 0, 1.2)], [new T.BoxGeometry(0.22, 0.034, 1.3), '#8fa3bd', at(0, 0, -0.7)]], 0),
     wall: () => build([[rbox(4.7, 1.0, 0.95, 0.2, 2), INK.pink, at(0, 0.5, 0)], [rbox(1.5, 1.04, 0.99, 0.2, 2), INK.blue, at(-1.62, 0.5, 0)]], 0.22),
   };
 
@@ -153,6 +169,35 @@
     },
   };
 
+  // The shredder. Its front is at z = 0 and it straddles both rulers, which run in through its two mouths.
+  const shredder = {
+    body() {
+      const shell = '#f0e6cf', trim = '#5d574f', dark = '#17151a', p = [];
+      p.push([rbox(15.2, 5.0, 5.4, 0.6, 2), shell, at(0, 5.6, -2.95)], [rbox(15.6, 0.7, 5.8, 0.3, 2), '#d8cbad', at(0, 8.15, -2.95)]);
+      for (const x of [-1, 1]) p.push([rbox(1.95, 3.5, 5.3, 0.25, 2), shell, at(x * 6.6, 1.55, -2.95)], [rbox(2.2, 0.3, 5.6, 0.1), trim, at(x * 6.6, -0.15, -2.95)]);
+      p.push([rbox(0.42, 3.3, 5.0, 0.1), '#cbbd9d', at(0, 1.55, -2.9)], [new T.BoxGeometry(11.4, 3.4, 0.2), dark, at(0, 1.5, -4.6)], [new T.BoxGeometry(11.4, 0.2, 4.6), dark, at(0, 3.02, -2.6)]);
+      p.push([rbox(11.9, 0.5, 0.7, 0.16, 2), trim, at(0, 3.2, -0.02)]);                                     // lip over the mouths
+      p.push([new T.BoxGeometry(10.4, 0.1, 0.8), dark, at(0, 8.52, -2.7)]);
+      for (let i = 0; i < 4; i++) p.push([rbox(2.0, 0.16, 0.12, 0.05), '#b9ab89', at(5.95, 5.3 - i * 0.36, -0.22)]);
+      return build(p, 0.16);
+    },
+    face() {                                                                                               // the parts that stay the same colour on every desk
+      const p = [], trim = '#5d574f';                                                                      // a letter it hasn't finished
+      const sheet = at(0.7, 10.5, -2.7, -0.13, 0, 0.05); p.push([new T.BoxGeometry(6.4, 4.4, 0.06), INK.paper, sheet]);
+      for (let i = 0; i < 6; i++) p.push([new T.BoxGeometry(i % 3 === 2 ? 3.0 : 4.9, 0.14, 0.09), i ? '#8fa3bd' : '#b3231a', sheet.clone().multiply(at(i % 3 === 2 ? -0.95 : 0, 1.6 - i * 0.55, 0))]);
+      for (const x of [-1, 1]) p.push([ball(1.02, 18, 14), '#ffffff', at(x * 2.35, 5.75, -0.10)], [rbox(2.9, 0.62, 0.95, 0.18, 2), '#3a3634', at(x * 2.5, 6.92, 0.42, 0.25, 0, x * 0.30)]);
+      p.push([cyl(0.62, 0.62, 0.25, 20), trim, at(6.0, 6.55, -0.22, PI / 2, 0, 0)], [cyl(0.46, 0.46, 0.35, 20), INK.pin, at(6.0, 6.55, -0.12, PI / 2, 0, 0)]);
+      return build(p, 0.05);
+    },
+    shutter() { const p = [[rbox(5.3, 3.25, 0.2, 0.08), '#d6c8a8', at(0, 0, 0)]]; for (let i = 0; i < 5; i++) p.push([rbox(5.0, 0.18, 0.2, 0.06), '#b7a986', at(0, -1.2 + i * 0.6, 0.12)]); return build(p, 0); },
+    roller() {                                                                                             // toothed discs on a spindle, lying along x
+      const p = [[cyl(0.42, 0.42, 5.3, 12), '#4b4a50', at(0, 0, 0, 0, 0, PI / 2)]], sh = new T.Shape(); for (let i = 0; i < 18; i++) { const a = i * PI / 9, r = i % 2 ? 0.70 : 1.02, b = a - (i % 2 ? 0 : 0.10); sh[i ? 'lineTo' : 'moveTo'](Math.cos(b) * r, Math.sin(b) * r); } sh.closePath();
+      for (let i = 0; i < 9; i++) p.push([new T.ExtrudeGeometry(sh, { depth: 0.26, bevelEnabled: false }), i % 2 ? '#8f989c' : INK.steel, at(-2.45 + i * 0.58, 0, 0, i * 0.35, PI / 2, 0)]);
+      return build(p, 0);
+    },
+    pupils: () => build([[ball(0.50, 14, 10), '#17120f', at(-2.2, 5.62, 0.62)], [ball(0.50, 14, 10), '#17120f', at(2.2, 5.62, 0.62)]], 0),
+  };
+
   // ------------------------------------------------------------------ printed surfaces
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   function texture(c, repeat) {
@@ -162,37 +207,77 @@
   }
   const noise = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  function ruler(right) {                        // 30 cm of beech, printed on its outer edge
-    const W = 512, H = 3072, cm = H / 30, c = canvas(W, H), g = c.getContext('2d'), r = noise(right ? 77 : 31);
+  const RULES = {
+    beech: { base: INK.wood, streak: ['150,98,44', '255,240,205'], n: 420, ink: INK.ink, lip: '255,247,222', end: ['rgba(70,40,16,.75)', 'rgba(255,248,226,.8)', 'rgba(120,76,34,.35)'], left: 'STATIONERY  FRONT   \u00b7   30 CM', right: 'BEST  BEECH   \u00b7   30 CM', hole: INK.matDark },
+    steel: { base: '#c9d6e0', streak: ['96,116,132', '255,255,255'], n: 900, ink: '#1b2126', lip: '255,255,255', end: ['rgba(30,36,40,.75)', 'rgba(255,255,255,.85)', 'rgba(70,80,86,.35)'], left: 'STATIONERY  FRONT   \u00b7   30 CM', right: 'STAINLESS  STEEL   \u00b7   30 CM', hole: '#4c2718' },
+    glow: { base: '#dbe8bd', streak: ['120,150,86', '255,255,235'], n: 160, ink: '#34442c', lip: '250,255,226', end: ['rgba(52,70,40,.7)', 'rgba(252,255,232,.85)', 'rgba(90,116,64,.35)'], left: 'STATIONERY  FRONT   \u00b7   30 CM', right: 'GLOWS  IN  THE  DARK   \u00b7   30 CM', hole: '#2a2331' },
+  };
+  function ruler(right, kind) {                  // 30 cm, printed on its outer edge
+    const K = RULES[kind || 'beech'], W = 512, H = 3072, cm = H / 30, c = canvas(W, H), g = c.getContext('2d'), r = noise(right ? 77 : 31);
     const e = right ? x => W - x : x => x;
-    g.fillStyle = INK.wood; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 420; i++) {              // grain
-      const x = r() * W, y = r() * H, l = 300 + r() * 1500, a = 0.03 + r() * 0.07;
-      g.strokeStyle = r() < 0.7 ? `rgba(150,98,44,${a})` : `rgba(255,240,205,${a * 1.6})`; g.lineWidth = 1 + r() * 3;
-      for (const o of [0, H, -H]) { g.beginPath(); g.moveTo(x, y + o); g.bezierCurveTo(x + (r() - 0.5) * 14, y + l * 0.3 + o, x + (r() - 0.5) * 14, y + l * 0.7 + o, x, y + l + o); g.stroke(); }
+    g.fillStyle = K.base; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < K.n; i++) {              // grain, or brushing
+      const x = r() * W, y = r() * H, l = 300 + r() * 1500, a = 0.03 + r() * 0.07, bend = kind === 'steel' ? 0 : 14;
+      g.strokeStyle = r() < 0.7 ? `rgba(${K.streak[0]},${a})` : `rgba(${K.streak[1]},${a * 1.6})`; g.lineWidth = (kind === 'steel' ? 0.6 : 1) + r() * (kind === 'steel' ? 1.6 : 3);
+      for (const o of [0, H, -H]) { g.beginPath(); g.moveTo(x, y + o); g.bezierCurveTo(x + (r() - 0.5) * bend, y + l * 0.3 + o, x + (r() - 0.5) * bend, y + l * 0.7 + o, x, y + l + o); g.stroke(); }
     }
-    const lip = g.createLinearGradient(e(0), 0, e(64), 0); lip.addColorStop(0, 'rgba(255,247,222,.75)'); lip.addColorStop(1, 'rgba(255,247,222,0)'); g.fillStyle = lip; g.fillRect(0, 0, W, H);
-    g.fillStyle = INK.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lip = g.createLinearGradient(e(0), 0, e(64), 0); lip.addColorStop(0, `rgba(${K.lip},.75)`); lip.addColorStop(1, `rgba(${K.lip},0)`); g.fillStyle = lip; g.fillRect(0, 0, W, H);
+    g.fillStyle = K.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = 0; i < 300; i++) { const y = H - i * cm / 10, L = i % 10 === 0 ? 62 : i % 5 === 0 ? 44 : 28; g.globalAlpha = i % 10 ? 0.7 : 0.95; g.fillRect(right ? W - L : 0, y - (i % 10 ? 1 : 2), L, i % 10 ? 2.4 : 4); }
     g.globalAlpha = 0.92; g.font = '700 62px "Barlow Condensed", "Arial Narrow", sans-serif';
     for (let i = 1; i < 30; i++) g.fillText(i, e(100), H - i * cm + 3);
-    g.globalAlpha = 0.34; g.save(); g.translate(e(W * 0.60), H * 0.36); g.rotate(-PI / 2); g.font = '700 54px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(right ? 'BEST  BEECH   \u00b7   30 CM' : 'STATIONERY  FRONT   \u00b7   30 CM', 0, 0); g.restore();
+    g.globalAlpha = 0.34; g.save(); g.translate(e(W * 0.60), H * 0.36); g.rotate(-PI / 2); g.font = '700 54px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText(right ? K.right : K.left, 0, 0); g.restore();
     g.globalAlpha = 1;
-    g.fillStyle = 'rgba(70,40,16,.75)'; g.fillRect(0, 0, W, 7); g.fillStyle = 'rgba(255,248,226,.8)'; g.fillRect(0, 7, W, 5); g.fillStyle = 'rgba(120,76,34,.35)'; g.fillRect(0, H - 12, W, 12);
-    g.beginPath(); g.arc(W / 2, 74, 34, 0, 7); g.fillStyle = INK.brass; g.fill(); g.beginPath(); g.arc(W / 2, 74, 24, 0, 7); g.fillStyle = INK.matDark; g.fill();
+    g.fillStyle = K.end[0]; g.fillRect(0, 0, W, 7); g.fillStyle = K.end[1]; g.fillRect(0, 7, W, 5); g.fillStyle = K.end[2]; g.fillRect(0, H - 12, W, 12);
+    g.beginPath(); g.arc(W / 2, 74, 34, 0, 7); g.fillStyle = kind === 'steel' ? '#8d979b' : INK.brass; g.fill(); g.beginPath(); g.arc(W / 2, 74, 24, 0, 7); g.fillStyle = K.hole; g.fill();
     return texture(c, true);
   }
 
-  function mat() {                               // cutting mat, 20 cm square
-    const S = 1024, c = canvas(S, S), g = c.getContext('2d'), r = noise(5), u = S / 20;
-    g.fillStyle = INK.mat; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '10,50,44'},${0.02 + r() * 0.05})`; g.lineWidth = 0.6 + r(); const x = r() * S, y = r() * S, a = r() * 7, l = 30 + r() * 170; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-    g.strokeStyle = INK.matLine;
-    for (let i = 0; i < 20; i++) { g.globalAlpha = i % 5 ? 0.20 : 0.62; g.lineWidth = i % 5 ? 1.5 : 3; g.beginPath(); g.moveTo(i * u + 1, 0); g.lineTo(i * u + 1, S); g.moveTo(0, i * u + 1); g.lineTo(S, i * u + 1); g.stroke(); }
-    g.fillStyle = INK.matLine; g.globalAlpha = 0.6; g.font = '600 26px "Barlow Condensed", sans-serif';
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillText((j * 5 + 5) % 20 || 20, i * 5 * u + 10, S - j * 5 * u - 12);
-    g.globalAlpha = 1;
-    return texture(c, true);
+  const mats = {                                 // desk tops, 20 cm square and repeating
+    cutting(g, S, r) {
+      const u = S / 20; g.fillStyle = INK.mat; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${r() < 0.5 ? '255,255,255' : '10,50,44'},${0.02 + r() * 0.05})`; g.lineWidth = 0.6 + r(); const x = r() * S, y = r() * S, a = r() * 7, l = 30 + r() * 170; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      g.strokeStyle = INK.matLine;
+      for (let i = 0; i < 20; i++) { g.globalAlpha = i % 5 ? 0.20 : 0.62; g.lineWidth = i % 5 ? 1.5 : 3; g.beginPath(); g.moveTo(i * u + 1, 0); g.lineTo(i * u + 1, S); g.moveTo(0, i * u + 1); g.lineTo(S, i * u + 1); g.stroke(); }
+      g.fillStyle = INK.matLine; g.globalAlpha = 0.6; g.font = '600 26px "Barlow Condensed", sans-serif';
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) g.fillText((j * 5 + 5) % 20 || 20, i * 5 * u + 10, S - j * 5 * u - 12);
+    },
+    leather(g, S, r) {                           // tooled in gold either side of the rulers
+      g.fillStyle = '#8a452b'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 5200; i++) { const x = r() * S, y = r() * S, q = 2 + r() * 7; g.fillStyle = r() < 0.5 ? `rgba(52,20,10,${0.05 + r() * 0.12})` : `rgba(232,150,104,${0.04 + r() * 0.09})`; for (const o of [0, S]) for (const v of [0, S]) if ((x < 12 || !o) && (y < 12 || !v)) { g.beginPath(); g.ellipse(x + o, y + v, q, q * (0.5 + r() * 0.3), r() * 3, 0, 7); g.fill(); } }
+      const A = S * 0.075, gold = '#e2b04a'; g.fillStyle = 'rgba(54,20,10,.30)'; g.fillRect(0, 0, A, S); g.fillRect(S - A, 0, A, S);
+      for (const [x, w, a] of [[A, 6, 1], [A - 14, 2, 0.8], [A + 13, 2, 0.6], [S - A, 6, 1], [S - A + 14, 2, 0.8], [S - A - 13, 2, 0.6]]) { g.globalAlpha = a; g.fillStyle = 'rgba(40,14,6,.55)'; g.fillRect(x - w / 2 + 2, 0, w, S); g.fillStyle = gold; g.fillRect(x - w / 2, 0, w, S); }
+      g.globalAlpha = 0.95; g.fillStyle = gold;  // a running pattern in the band, centred on the seam
+      for (let k = 0; k < 8; k++) for (const o of [0, S]) { const y = (k + 0.5) * S / 8; g.beginPath(); g.moveTo(o, y - 40); g.quadraticCurveTo(o + 9, y - 9, o + 34, y); g.quadraticCurveTo(o + 9, y + 9, o, y + 40); g.quadraticCurveTo(o - 9, y + 9, o - 34, y); g.quadraticCurveTo(o - 9, y - 9, o, y - 40); g.fill(); g.beginPath(); g.arc(o, y - S / 16, 7, 0, 7); g.fill(); }
+    },
+    night(g, S, r) {                             // a dot-grid pad with the lights off
+      const u = S / 40; g.fillStyle = '#40364a'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,236,255' : '10,4,18'},${0.015 + r() * 0.04})`; g.fillRect(r() * S, r() * S, 1 + r() * 3, 1 + r() * 3); }
+      g.fillStyle = '#d9c7e6'; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { g.globalAlpha = i % 10 === 0 || j % 10 === 0 ? 0.55 : 0.24; g.beginPath(); g.arc(i * u + u / 2, j * u + u / 2, i % 10 === 0 && j % 10 === 0 ? 4.4 : 2.6, 0, 7); g.fill(); }
+    },
+  };
+  function mat(kind) { const c = canvas(1024, 1024), g = c.getContext('2d'); mats[kind || 'cutting'](g, 1024, noise(5)); g.globalAlpha = 1; return texture(c, true); }
+
+  // A look for each desk: its haze, light, top, rulers and what's been left lying about.
+  const LOOKS = [
+    { haze: INK.haze, sky: ['#fffaf0', '#7fae98', 1.0], sun: ['#ffedcc', 2.15], room: 1, mat: 'cutting', rough: 0.92, rule: 'beech', side: '#c99f62', shine: [0, 0.62, 0.3], glow: 0, shred: '#ffffff',
+      bits: [['mug'], ['pencil', 11], ['pad', '#ffe066'], ['book'], ['coins'], ['marker', INK.blue], ['paperball'], ['die'], ['eraser'], ['paperclip', INK.pin], ['tin'], ['pad', '#ff9ec2'], ['marker', '#e8794f'], ['pencil', 8], ['paperclip', INK.blue], ['die']] },
+    { haze: '#edd3a6', sky: ['#fff0d2', '#a8663c', 0.95], sun: ['#ffd596', 2.5], room: 0.95, mat: 'leather', rough: 0.55, rule: 'steel', side: '#8f999d', shine: [0.55, 0.22, 1.4], glow: 0, shred: '#d29a5c',
+      bits: [['inkwell'], ['book', '#3f6b57', '#2f5343'], ['watch'], ['envelope'], ['pen'], ['coins'], ['mug', '#3f6b57'], ['paperclip', INK.brass], ['book', '#a8402c', '#8c3222'], ['envelope'], ['inkwell'], ['pencil', 9], ['watch'], ['pen'], ['paperball'], ['book', '#c9963c', '#a87a2a']] },
+    { haze: '#4a3d52', sky: ['#a99bc4', '#3a2f42', 0.62], sun: ['#ffcd84', 3.1], room: 0.42, mat: 'night', rough: 0.95, rule: 'glow', side: '#a9bb82', shine: [0, 0.62, 0.3], glow: 0.30, shred: '#8f82a6',
+      bits: [['can', '#d8508a'], ['paperball'], ['clock'], ['marker', '#ff5f9e'], ['paperball'], ['mug', '#e0a21b'], ['pencil', 9], ['can', '#46b0a0'], ['tin'], ['marker', '#a6d640'], ['paperball'], ['pad', '#ffb74a'], ['coins'], ['clock'], ['die'], ['paperclip', '#ff8b5f']] },
+  ];
+  function pool() {                              // lamplight on the desk
+    const c = canvas(256, 256), g = c.getContext('2d'), q = g.createRadialGradient(128, 128, 10, 128, 128, 128); q.addColorStop(0, 'rgba(255,196,110,.62)'); q.addColorStop(0.5, 'rgba(255,170,90,.26)'); q.addColorStop(1, 'rgba(255,150,80,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return texture(c);
+  }
+  function digits(text) { const c = canvas(256, 88), g = c.getContext('2d'); g.fillStyle = '#ff4a35'; g.shadowColor = '#ff2a1a'; g.shadowBlur = 14; g.font = '74px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 48); return texture(c); }
+  function warnings() {                          // the sticker every shredder has, more or less
+    const c = canvas(512, 256), g = c.getContext('2d'); g.fillStyle = '#ffd84a'; g.beginPath(); g.roundRect(4, 4, 504, 248, 22); g.fill(); g.strokeStyle = '#241a14'; g.lineWidth = 9; g.beginPath(); g.roundRect(14, 14, 484, 228, 14); g.stroke();
+    const no = (x, f) => { g.save(); g.translate(x, 100); g.strokeStyle = g.fillStyle = '#241a14'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; f(); g.strokeStyle = '#d3271a'; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 58, 0, 7); g.moveTo(-41, -41); g.lineTo(41, 41); g.stroke(); g.restore(); };
+    no(94, () => { g.beginPath(); g.moveTo(-16, 26); g.lineTo(-16, -22); g.arc(0, -22, 16, PI, 0); g.lineTo(16, 22); g.arc(6, 22, 10, 0, PI); g.lineTo(-4, -16); g.stroke(); });
+    no(256, () => { g.beginPath(); g.moveTo(-30, 20); g.lineTo(-30, -14); g.lineTo(30, -14); g.lineTo(30, 20); g.stroke(); });
+    no(418, () => { g.save(); g.scale(0.72, 0.72); g.translate(-50, -56); icon.recruits(g); g.restore(); });
+    g.fillStyle = '#241a14'; g.font = '700 46px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText('PAPER  ONLY,  PLEASE', 256, 218); return texture(c);
   }
 
   function kraft() {                             // parcel paper with a strip of tape
@@ -287,5 +372,5 @@
     return texture(c);
   }
 
-  root.Toys = { INK, models, stapler, ruler, mat, kraft, hatch, strip, tag, note, flag, icon, badge };
+  root.Toys = { INK, LOOKS, models, stapler, shredder, ruler, mat, pool, digits, warnings, kraft, hatch, strip, tag, note, flag, icon, badge };
 })(self);
