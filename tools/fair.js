@@ -27,7 +27,7 @@ for (const name of ['judge', 'human']) for (let i = 0; i < N; i++) {
     // 5. the shredder: is there time to get out of the way, and is the way out ever blocked by more paper than you could shoot?
     const B = s.boss; if (B && B.kind === 'shredder') {
       if (s.ev.some(e => e.k === 'shredIn')) fights++;
-      if (B.mode === 'fire' && was === 'open' && !B.both) {
+      if (B.mode === 'fire' && was === 'open') {
         gapes++; warned.push(Sim.TUNE.shred.open[B.act]);
         const inWay = s.foes.reduce((a, f) => a + (!f.dead && f.z > -8 && f.z < 1 && Sim.laneOf(f.x) !== B.lane ? f.hp : 0), 0) / Math.max(1, Sim.firepower(s)); if (inWay > 2.5) trapped++;
       }

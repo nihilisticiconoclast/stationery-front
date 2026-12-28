@@ -95,7 +95,6 @@
       bite: 0.20,         // share of the squad lost by still being there when it fires
       balls: [1.0, 1.4, 1.8], mouths: 0.25,   // the paper balls it rolls down the other side: seconds of fire to stop them, and the share of the squad they take if you don't
       creep: 1.0,         // cm closer after each go
-      goes: 16,           // after this many it opens both mouths at once, and that's that
     },
   };
   // The ones you can be offered after a stapler. The rest only make sense before a run.
@@ -400,11 +399,11 @@
 
   function gape(s, b) {                                    // open a mouth, and roll some paper down the other side
     const T = TUNE.shred, men = strength(s);
-    b.mode = 'open'; b.t = 0; b.goes++; b.both = b.goes > T.goes;
+    b.mode = 'open'; b.t = 0; b.goes++;
     b.lane = b.same > 1 ? 1 - b.lane : roll(s) < 0.5 ? 0 : 1; b.same = b.lane === b.was ? b.same + 1 : 1; b.was = b.lane; b.x = laneX(b.lane);
     const mouths = 4 + T.mouths * men, c = Math.min(6, 2 + b.act + (men > 60 ? 1 : 0)), hp = price(s, s.wave) * T.balls[b.act] * TUNE.desks[s.desk].tough / c;
     for (let i = 0; i < c; i++) { foe(s, 'ball', laneX(1 - b.lane) + (i % 2 ? 1.1 : -1.1), b.z - 1 - i * 1.7, hp, Math.max(1, Math.round(mouths / c))); s.foes[s.foes.length - 1].drop = 0; }
-    s.ev.push({ k: 'gape', lane: b.lane, both: b.both });
+    s.ev.push({ k: 'gape', lane: b.lane });
   }
 
   function shredder(s, b, dt) {
@@ -422,7 +421,7 @@
     else if (b.mode === 'open') {
       if (b.t < T.open[b.act]) return;
       const rows = Math.max(1, Math.min(8, Math.round(strength(s) * T.bite / 5)));
-      for (const l of b.both ? [0, 1] : [b.lane]) for (let r = 0; r < rows; r++) for (let c = 0; c < 5; c++) s.bolts.push({ id: s.id++, x: laneX(l) + (c - 2) * 1.02 + (r % 2 ? 0.25 : -0.25), z: b.z + 1 - r * 1.5, spin: roll(s) * 6, paper: true });
+      for (let r = 0; r < rows; r++) for (let c = 0; c < 5; c++) s.bolts.push({ id: s.id++, x: laneX(b.lane) + (c - 2) * 1.02 + (r % 2 ? 0.25 : -0.25), z: b.z + 1 - r * 1.5, spin: roll(s) * 6, paper: true });
       b.mode = 'fire'; b.t = 0; s.ev.push({ k: 'shred', x: laneX(b.lane), z: b.z });
     } else if (b.mode === 'fire') { if (b.t > 0.7) { b.mode = 'shut'; b.t = 0; b.z = Math.min(-13, b.z + T.creep); } }
     else if (b.mode === 'shut') { if (b.t > T.shut[b.act]) gape(s, b); }
@@ -568,7 +567,7 @@
         break;
       }
       if (!gone && B && B.kind === 'shredder' && B.mode !== 'dead' && z1 < B.z + 0.3) {   // it fills both lanes, but only an open mouth can be hurt
-        const inside = B.mode === 'open' && (B.both || laneOf(b.x) === B.lane) && Math.abs(Math.abs(b.x) - LANE) < 2.5;
+        const inside = B.mode === 'open' && laneOf(b.x) === B.lane && Math.abs(Math.abs(b.x) - LANE) < 2.5;
         gone = true; s.ev.push({ k: inside ? 'chew' : 'clang', x: b.x, z: B.z + 0.3 }); if (inside) { ping(b.x, B.z, b.d); hurtBoss(s, b.d); }
       }
       if (!gone && B && B.kind === 'stapler' && B.mode !== 'dead' && z0 >= B.z - 2 && z1 < B.z + 2.6 && Math.abs(b.x - B.x) < 2.1) {

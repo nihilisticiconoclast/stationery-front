@@ -225,7 +225,6 @@
       else if (e.k === 'bossDie') { toast('Stapler jammed', 'recruits'); toast('+' + e.n + ' brass', 'brass'); stash(); }
       else if (e.k === 'bossEmpty') toast('Out of staples');
       else if (e.k === 'shredIn') { stash(); hint('shred', 'It can only be hurt through an open mouth. Shoot it, then move before it fires.'); }
-      else if (e.k === 'gape') { if (e.both) toast('Both mouths!', 'red'); }
       else if (e.k === 'shredJam') { toast(s.boss.act < 2 ? 'Jammed!' : 'Jammed again!', 'recruits'); if (e.n) toast('+' + e.n + ' coughed up', 'recruits'); }
       else if (e.k === 'won') { s.had = career.left[s.desk] || 0; s.next = Perks.clear(career, s.desk, Sim.strength(s)); Perks.reach(career, s.desk, s.len); keep();      // it counts from this moment, even if the page closes during the fanfare
         const run = s, later = (ms, k) => setTimeout(() => { if (run === s && mode === 'play') Sound.play({ k }); }, ms); slowmo = 0.35; toast('Shredder jammed', 'recruits'); toast('+' + e.n + ' brass', 'brass'); stash(); say(''); later(1500, 'fanfare'); later(3400, 'crash'); }

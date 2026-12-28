@@ -251,7 +251,7 @@
         arm.rotation.x = -(0.10 + 0.46 * open) * (B.mode === 'fire' ? Math.min(1, B.t * 1.6) : 1); arm.material.emissive.setRGB(B.flash * 0.35, B.flash * 0.16, B.flash * 0.10); boss.scale.setScalar(1 + 0.03 * Math.min(4, B.n));
       }
       for (const i of [0, 1]) {
-        const w = warn[i], mine = B && (B.lane === i || B.both); w.visible = !!mine && (B.mode === 'aim' || (B.mode === 'open' && !s.won) || (B.mode === 'fire' && B.t < 0.5)); if (!w.visible) continue;
+        const w = warn[i], mine = B && B.lane === i; w.visible = !!mine && (B.mode === 'aim' || (B.mode === 'open' && !s.won) || (B.mode === 'fire' && B.t < 0.5)); if (!w.visible) continue;
         const soon = B.mode === 'open' ? Math.max(0, 1 - (Sim.TUNE.shred.open[B.act] - B.t) / 1.0) : 0;      // the ink darkens in the last second
         w.material.opacity = B.mode === 'fire' ? 0.5 * (1 - B.t * 2) : B.mode === 'aim' ? 0.45 + 0.12 * Math.sin(B.t * 13) : 0.13 + soon * (0.42 + 0.12 * Math.sin(B.t * 22)); ht.offset.y = -B.t * 1.3;
       }
@@ -266,7 +266,7 @@
         shred.position.set((Math.random() - 0.5) * rattle, y - 0.02 + Math.random() * rattle * 0.6, z); shred.rotation.set(-tip, 0, (Math.random() - 0.5) * rattle * 0.12);
         glare.emissive.setRGB(on ? 0.55 : 0, 0, 0); pupils.position.set(Math.max(-0.30, Math.min(0.30, s.x * 0.10)), on ? -0.04 : -0.16, 0); shell.emissive.setRGB(X.flash * 0.22, X.flash * 0.09, X.flash * 0.05);
         mouths.forEach((m, i) => {
-          const wide = !s.won && (X.mode === 'open' || (X.mode === 'fire' && X.t < 0.35)) && (X.both || X.lane === i) ? 1 : X.mode === 'jam' || s.won ? 0.35 : on ? 0.10 : 0; m.v += (wide - m.v) * Math.min(1, dt * (wide > m.v ? 13 : 16));
+          const wide = !s.won && (X.mode === 'open' || (X.mode === 'fire' && X.t < 0.35)) && X.lane === i ? 1 : X.mode === 'jam' || s.won ? 0.35 : on ? 0.10 : 0; m.v += (wide - m.v) * Math.min(1, dt * (wide > m.v ? 13 : 16));
           m.door.position.set(m.door.position.x, 1.5 + m.v * 3.1, -0.36 - m.v * 0.75); m.door.visible = m.v < 0.97;
           if (on) { m.up.rotation.x += dt * 11; m.low.rotation.x -= dt * 11; }
           const u = X.mode === 'open' ? Math.min(1, X.t / Sim.TUNE.shred.open[X.act]) : 1; m.hot.material.color.setRGB(1, 0.62 - 0.50 * u, 0.20 - 0.14 * u); m.hot.material.opacity = m.v > 0.3 && !s.won ? (0.35 + 0.6 * u) * (0.88 + 0.12 * Math.sin(X.t * 40)) : X.mode === 'jam' ? 0.25 + 0.2 * Math.random() : 0;
