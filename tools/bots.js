@@ -7,29 +7,45 @@ const Sim = require('../sim.js');
 const N = +(process.argv[2] || 200), DT = 1 / 40, CAP = 60 * 12;
 
 const threat = (s, lane, near) => s.foes.reduce((a, f) => a + (!f.dead && Sim.laneOf(f.x) === lane && f.z > near ? f.bite : 0), 0);
-const nearest = (s, lane) => s.foes.reduce((a, f) => (!f.dead && Sim.laneOf(f.x) === lane && f.z < 1 ? Math.max(a, f.z) : a), -99);
-const dodge = s => (s.boss && s.boss.mode === 'aim' && s.boss.t > 0.3) || s.bolts.some(b => b.z < 2) ? 1 - s.boss?.lane : null;
+const nearest = (s, lane) => s.foes.reduce((a, f) => (!f.dead && f.type !== 'golf' && Sim.laneOf(f.x) === lane && f.z < 1 ? Math.max(a, f.z) : a), -99);
+const dodge = s => {               // which ruler to be on because of the stapler, or a golf ball
+  if (s.boss && ((s.boss.mode === 'aim' && s.boss.t > 0.3) || s.bolts.some(b => b.z < 2))) return 1 - s.boss.lane;
+  const g = s.foes.filter(f => f.type === 'golf' && f.z < 5 && f.z > -17).sort((a, b) => b.z - a.z)[0]; return g ? 1 - Sim.laneOf(g.x) : null;
+};
 
-// At the shredder: shoot the open mouth until it's about to fire, then get out of the way. `nerve` is how late you leave it, in seconds.
-const shred = (s, nerve) => {
-  const B = s.boss; if (!B || B.kind !== 'shredder' || B.mode === 'sleep' || B.mode === 'wake') return null;
-  if (B.mode === 'fire') return 1 - B.lane;
-  if (B.mode === 'open') return Sim.TUNE.shred.open[B.act] - B.t < nerve || nearest(s, 1 - B.lane) > -7 ? 1 - B.lane : B.lane;
+// At a boss: shoot whatever can be hurt until something is about to happen there, then get out of the way.
+// `nerve` is how late you leave it, in seconds.
+const fight = (s, nerve) => {
+  const B = s.boss; if (!B || B.kind === 'stapler' || B.mode === 'sleep' || B.mode === 'wake') return null;
+  if (B.kind === 'shredder') {
+    if (B.mode === 'fire') return 1 - B.lane;
+    if (B.mode === 'open') return Sim.pace(B.kind, s.desk).open[B.act] - B.t < nerve || nearest(s, 1 - B.lane) > -7 ? 1 - B.lane : B.lane;
+  } else {
+    const due = s.hits.filter(h => h.t > 0).sort((a, b) => a.t - b.t)[0];
+    if (due && (due.t < nerve + 0.25 || !B.soft)) return 1 - due.lane;
+    if (B.soft) return nearest(s, 1 - B.lane) > -7 ? 1 - B.lane : B.lane;
+  }
   const c = nearest(s, 0) > nearest(s, 1) ? 0 : 1; return nearest(s, c) > -60 ? c : Sim.laneOf(s.x);
+};
+
+// Now and then goes the wrong way, and takes a while to notice
+const clumsy = (bot, often, secs) => {
+  let wrong = 0, last = 0;
+  return s => { const x = bot(s); if (Math.sign(x) !== last) { last = Math.sign(x); wrong = Math.random() < often ? s.t + secs : 0; } return s.t < wrong ? -x : x; };
 };
 
 const bots = {
   statue: () => () => 0,
   random: () => { let l = 0, t = 0; return s => { if (s.t > t) { t = s.t + 1 + Math.random() * 3; l = Math.random() < 0.5 ? 0 : 1; } return Sim.laneX(l); }; },
   greedy: () => s => {            // only ever wants the loot
-    const z = shred(s, 0.55); if (z !== null) return Sim.laneX(z);
+    const z = fight(s, 0.55); if (z !== null) return Sim.laneX(z);
     const p = s.parcels.filter(p => !p.open && p.z < -1).sort((a, b) => b.z - a.z)[0];
     const g = s.gates.filter(g => !g.used).sort((a, b) => b.val - a.val)[0];
     if (p) return p.x; if (g) return g.x;
     return Sim.laneX(threat(s, 1, -50) > threat(s, 0, -50) ? 1 : 0);
   },
   hunter: () => s => {            // only ever wants the enemy
-    const z = shred(s, 0.55); if (z !== null) return Sim.laneX(z);
+    const z = fight(s, 0.55); if (z !== null) return Sim.laneX(z);
     const a = nearest(s, 0), b = nearest(s, 1);
     if (a < -90 && b < -90) return s.x;
     return Sim.laneX(b > a ? 1 : 0);
@@ -38,9 +54,9 @@ const bots = {
     let lane = 1, t = 0;
     return s => {
       if (s.t < t) return Sim.laneX(lane);
-      const now = lane, d = dodge(s), z = shred(s, 0.55);
+      const now = lane, d = dodge(s), z = fight(s, 0.55);
       if (z !== null) { if (z !== lane) t = s.t + react * 0.5; lane = z; return Sim.laneX(lane); }
-      if (d !== null && s.boss) lane = d;
+      if (d !== null) lane = d;
       else {
         const F = Math.max(1, Sim.firepower(s));
         const hp = l => s.foes.reduce((a, f) => a + (!f.dead && Sim.laneOf(f.x) === l && f.z > -46 && f.z < 1 ? f.hp : 0), 0);
@@ -64,9 +80,9 @@ const bots = {
     let lane = 1, t = 0;
     return s => {
       if (s.t < t) return Sim.laneX(lane);
-      const now = lane, F = Math.max(1, Sim.firepower(s)), men = Sim.strength(s), T = Sim.TUNE, d = dodge(s), z = shred(s, 0.55);
+      const now = lane, F = Math.max(1, Sim.firepower(s)), men = Sim.strength(s), T = Sim.TUNE, d = dodge(s), z = fight(s, 0.55);
       if (z !== null) return Sim.laneX(lane = z);
-      if (d !== null && s.boss) lane = d;
+      if (d !== null) lane = d;
       else {
         const ahead = s.foes.filter(f => !f.dead && f.z > -60), each = ahead.length ? ahead.reduce((a, f) => a + f.hp / f.bite, 0) / ahead.length : 1e9;   // shots per soldier saved
         const worth = p => ({ recruits: p.amount, eraser: p.amount * 0.8, brass: p.amount * 0.4, bazooka: men * 0.25, rapid: men * T.rapid / (1 + T.rapid * s.rapid) * 1.6, rounds: men * T.rounds / (1 + T.rounds * s.rounds) * 1.6 })[p.kind];
@@ -82,10 +98,8 @@ const bots = {
       return Sim.laneX(lane);
     };
   },
-  human: () => {                  // the chooser, but late, and wrong one time in six
-    const c = bots.chooser(0.45); let wrong = 0, last = 0;
-    return s => { let x = c(s); if (Math.sign(x) !== last) { last = Math.sign(x); wrong = Math.random() < 0.17 ? s.t + 1.6 : 0; } return s.t < wrong ? -x : x; };
-  },
+  human: () => clumsy(bots.chooser(0.45), 0.17, 1.6),     // the chooser, but late, and wrong one time in six
+  player: () => clumsy(bots.judge(0.35), 0.12, 1.2),      // the judge, with a real thumb: wrong one time in eight
 };
 
 module.exports = { bots };

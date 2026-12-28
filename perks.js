@@ -9,7 +9,7 @@
   // cost: brass for each level in turn
   // The first six are on sale from the start. The rest go on sale once you've picked one up after a stapler.
   const LIST = [
-    { id: 'box', name: 'Bigger box', hex: '#4a8f38', as: n, say: 'Start with # more soldiers.', cost: [12, 25, 50, 95, 170], sale: 1 },
+    { id: 'box', name: 'Bigger box', hex: '#4a8f38', as: n, say: 'Start each desk with # more soldiers.', cost: [12, 25, 50, 95, 170], sale: 1 },
     { id: 'sharp', name: 'Pencil sharpener', hex: '#d9730d', as: pc, say: 'Every shot hits # harder.', cost: [20, 40, 75, 140, 240], sale: 1 },
     { id: 'opener', name: 'Letter opener', hex: '#5b727c', as: pc, say: 'Parcels need # fewer hits.', cost: [10, 18, 35, 65, 120], sale: 1 },
     { id: 'carbon', name: 'Carbon paper', hex: '#3f4a52', as: n, say: 'Every parcel of recruits holds # extra.', cost: [20, 40, 80, 150], sale: 1 },
@@ -26,7 +26,8 @@
   const by = {}; for (const p of LIST) by[p.id] = p;
 
   // The desks, in the order they're unlocked. 0 has no shredder and never ends. How hard each one is lives in TUNE in sim.js.
-  const DESKS = ['Endless', 'The craft table', 'The study', 'The night shift'], LAST = DESKS.length - 1;
+  const DESKS = ['Endless', 'The craft table', 'The study', 'The night shift', 'The boss\u2019s desk'], LAST = DESKS.length - 1;
+  const GRADES = ['HB', 'H', '2H', '3H', '4H', '5H', '6H', '7H', '8H', '9H'];      // times round the tour, each harder than the last
 
   // The words for having `to` levels of a perk, split round the number. If you already have some, it says what changes.
   function words(id, to, from) {
@@ -38,8 +39,10 @@
 
   // ------------------------------------------------------------------ a career: what's kept between runs
   // perks: levels you own. found: what's on sale to you. open: the furthest desk you've unlocked. at: the one you're playing.
-  // wins: times each desk was cleared. best: cm reached on each. left: most soldiers left after clearing each.
-  const fresh = () => { const c = { v: 2, brass: 0, perks: {}, found: {}, runs: 0, earned: 0, open: 1, at: 1, wins: {}, best: {}, left: {} }; for (const p of LIST) if (p.sale) c.found[p.id] = 1; return c; };
+  // wins: times each desk was cleared. best: cm reached on each. left: most soldiers left after clearing each. near: the closest you've come to beating each boss, in %.
+  // kit: the squad waiting to march onto each desk. book: a bookmark part-way along one. falls: times beaten from the same place.
+  // grade: how many times you've been all the way round. All of the above, bar the endless record, starts again each time.
+  const fresh = () => { const c = { v: 3, brass: 0, perks: {}, found: {}, runs: 0, earned: 0, open: 1, at: 1, wins: {}, best: {}, left: {}, near: {}, kit: {}, book: {}, falls: {}, grade: 0 }; for (const p of LIST) if (p.sale) c.found[p.id] = 1; return c; };
   function tidy(raw) {                             // whatever was saved, made safe to use
     const c = fresh(), int = (x, most) => (Number.isFinite(x) && x > 0 ? Math.min(Math.floor(x), most) : 0);
     if (!raw || typeof raw !== 'object') return c;
@@ -48,8 +51,19 @@
       const l = int(raw.perks && raw.perks[p.id], P[p.id][1]); if (l) c.perks[p.id] = l;
       if (l || (raw.found && raw.found[p.id])) c.found[p.id] = 1;
     }
-    for (const k of ['wins', 'best', 'left']) for (let d = 0; d <= LAST; d++) { const v = int(raw[k] && raw[k][d], 1e7); if (v) c[k][d] = v; }
-    c.open = Math.max(1, int(raw.open, LAST)); if (Number.isInteger(raw.at) && canPlay(c, raw.at)) c.at = raw.at;
+    for (const k of ['wins', 'best', 'left', 'near']) for (let d = 0; d <= LAST; d++) { const v = int(raw[k] && raw[k][d], k === 'near' ? 99 : 1e7); if (v) c[k][d] = v; }
+    c.grade = int(raw.grade, GRADES.length - 1); c.open = Math.max(1, int(raw.open, LAST)); if (Number.isInteger(raw.at) && canPlay(c, raw.at)) c.at = raw.at;
+    const squad = k => {                           // a saved squad, or nothing if it doesn't add up
+      if (!k || !Array.isArray(k.men)) return null;
+      let room = Sim.TUNE.maxMen; const men = Array.from({ length: Sim.TUNE.maxRank }, (_, i) => { const n = int(k.men[i], room); room -= n; return n; });
+      return room === Sim.TUNE.maxMen ? null : { men, rapid: int(k.rapid, Sim.TUNE.rapidMax), rounds: int(k.rounds, 99), bazooka: int(k.bazooka, 9), eraser: int(k.eraser, 999), picked: (Array.isArray(k.picked) ? k.picked : []).filter(id => by[id] && Sim.FIELD.includes(id)).slice(0, 40), wave: int(k.wave, 999) };
+    };
+    for (let d = 1; d <= c.open; d++) {
+      const kit = squad(raw.kit && raw.kit[d]), b = raw.book && raw.book[d], at = b && [0.5, 1].map(x => x * Sim.TUNE.desks[d].len).find(x => x === b.at), mark = at && squad(b.kit);
+      if (d > 1) c.kit[d] = kit || usual(d, c.left[d - 1]);       // desks cleared before squads marched on get a fair one to start with
+      if (mark) c.book[d] = { at, kit: mark };
+      const f = int(raw.falls && raw.falls[d], 99); if (f) c.falls[d] = f;
+    }
     return c;
   }
   const level = (c, id) => c.perks[id] || 0;
@@ -65,14 +79,41 @@
   function find(c, id) { const first = !onSale(c, id); c.found[id] = 1; return first; }      // true if it has just gone on sale
   function bank(c, got) { c.brass += got; c.earned += got; c.runs++; }
 
-  const canPlay = (c, d) => (d ? d <= c.open : !!(c.best[0] || c.wins[1]));       // endless opens with the first win, or if you'd already played it
+  const canPlay = (c, d) => (d ? d <= c.open : !!(c.best[0] || c.wins[1] || c.grade));       // endless opens with the first win, or if you'd already played it
   function reach(c, d, cm) { if (cm <= (c.best[d] || 0) || cm < 30) return false; c.best[d] = Math.round(cm); return true; }   // true if it's a record
-  function clear(c, d, left) {                                                    // returns the desk this unlocks, if any
-    c.wins[d] = (c.wins[d] || 0) + 1; c.left[d] = Math.max(c.left[d] || 0, left);
-    if (d !== c.open || d >= LAST) return 0;
-    return (c.at = ++c.open);
-  }
 
-  const Perks = { LIST, DESKS, by, words, fresh, tidy, level, onSale, price, canBuy, buy, spent, refund, find, bank, canPlay, reach, clear };
+  function close(c, d, pct) { const was = c.near[d] || 0; if (pct <= was) return false; c.near[d] = pct; return was > 0; }     // true if you've been here before and this was closer
+
+  // The tour. Clear a desk and the squad marches on to the next. Fall, and you start again from the last bookmark, with the squad you had there.
+  function place(c, d) {                                                          // where a march along desk d starts, and who with
+    if (!d) return null;
+    const b = c.book[d]; return { at: b ? b.at : 0, kit: b ? b.kit : c.kit[d] || null, aid: c.falls[d] || 0 };
+  }
+  function mark(c, d, save) {                                                     // reached a bookmark. If you've been here before, the better squad is kept
+    const old = c.book[d]; if (!save || (old && (old.at > save.at || (old.at === save.at && Sim.might(old.kit) >= Sim.might(save.kit))))) return false;
+    c.book[d] = save; delete c.falls[d]; return true;
+  }
+  const fall = (c, d) => { if (d) c.falls[d] = (c.falls[d] || 0) + 1; };
+  const restart = (c, d) => { delete c.book[d]; delete c.falls[d]; };             // back to the near end
+  function clear(c, d, left, kit) {                                               // says what happens next
+    const out = { desk: 0, unlocked: false, joined: 0, better: false, grade: false };
+    c.wins[d] = (c.wins[d] || 0) + 1; c.left[d] = Math.max(c.left[d] || 0, left); delete c.near[d]; restart(c, d);
+    if (d < LAST) {
+      out.joined = Sim.topUp(kit, Sim.TUNE.desks[d + 1].camp[0]); out.better = !!c.kit[d + 1] && Sim.might(c.kit[d + 1]) >= Sim.might(kit);     // a better squad has been this way before
+      if (!out.better) { c.kit[d + 1] = kit; if (!c.book[d + 1]) delete c.falls[d + 1]; }
+      out.desk = c.at = d + 1; if (d === c.open) { c.open++; out.unlocked = true; }
+    } else if (c.grade < GRADES.length - 1) {                                     // all the way round. Off we go again
+      c.grade++; out.grade = true; out.desk = c.at = c.open = 1; const best = c.best[0]; for (const k of ['wins', 'best', 'left', 'near', 'kit', 'book', 'falls']) c[k] = {}; if (best) c.best[0] = best;
+    }
+    return out;
+  }
+  function visit(c, d, door) {                                                    // a look round, for ?desk= and ?boss= in the address: every desk open, with the squad most people bring
+    c.open = LAST; c.at = d; c.book = {}; c.falls = {}; for (let i = 2; i <= LAST; i++) c.kit[i] = usual(i);
+    if (door) c.book[d] = { at: Sim.TUNE.desks[d].len, kit: usual(Math.min(LAST, d + 1)) };
+  }
+  // The squad most people arrive with, for a save from before they marched on by themselves.
+  function usual(d, left) { const k = Sim.TUNE.desks[d].usual, n = Math.max(left || 0, k.men); return { men: Sim.ranks(n), rapid: k.rapid, rounds: k.rounds, bazooka: k.bazooka, eraser: 0, picked: [], wave: k.wave }; }
+
+  const Perks = { LIST, DESKS, GRADES, by, words, fresh, tidy, level, onSale, price, canBuy, buy, spent, refund, find, bank, canPlay, reach, close, place, mark, fall, restart, clear, visit };
   if (typeof module !== 'undefined' && module.exports) module.exports = Perks; else root.Perks = Perks;
 })(typeof self !== 'undefined' ? self : this);

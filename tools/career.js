@@ -1,34 +1,45 @@
-// Plays whole careers: run after run, spending brass on perks in between, and moving on to the next desk each time the
-// shredder is jammed. Shows how quickly things get better, and how many runs each desk takes.
-//   node tools/career.js 20 60              20 careers of up to 60 runs each, for two kinds of player
-//   node tools/career.js 20 60 human        just this player
+// Plays whole careers: marching from desk to desk with the same squad, going back to the last bookmark after each fall,
+// and spending brass on perks in between. Shows how many tries each stretch takes, and how strong squads are when they start it.
+//   node tools/career.js 20              20 careers each, for two kinds of player
+//   node tools/career.js 20 human        just this player
+//   node tools/career.js 20 player 2     and on 2H, with every perk, as someone would be by then
 const Sim = require('../sim.js'), Perks = require('../perks.js'), { bots } = require('./bots.js');
-const N = +(process.argv[2] || 20), RUNS = +(process.argv[3] || 60), DT = 1 / 30, q = (a, p) => a.length ? a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)] : NaN;
-const last = Sim.TUNE.desks.length - 1, total = Perks.LIST.reduce((a, p) => a + p.cost.length, 0), three = (a, f) => [.1, .5, .9].map(p => { const v = q(a, p); return Number.isFinite(v) ? (f ? f(v) : v) : 'never'; }).join(' / ');
-for (const name of (process.argv[4] || 'human,judge').split(',')) {
-  const rows = [], cleared = Sim.TUNE.desks.map(() => []), full = [], tries = Sim.TUNE.desks.map(() => []);
-  for (let c = 0; c < N; c++) {
-    const me = Perks.fresh(); let at = 1, done = 0, since = 0;
-    for (let r = 0; r < RUNS; r++) {
-      const s = Sim.create(c * 1000 + r, me, at), bot = bots[name](); while (!s.over && !s.won && s.t < 1500) { s.tx = bot(s); Sim.step(s, DT); }
-      const got = Sim.haul(s); Perks.bank(me, got); s.picked.forEach(k => Perks.find(me, k)); since++;
-      (rows[r] = rows[r] || []).push({ at, far: s.dist / 100, mins: s.t / 60, got, won: s.won, n: 0 });
-      if (s.won && cleared[at].length <= c) { cleared[at][c] = r + 1; tries[at].push(since); since = 0; if (at < last) at++; }
-      for (;;) {                                   // spends as most people would: usually whatever it can afford, now and then saving up
-        const can = Perks.LIST.filter(p => Perks.canBuy(me, p.id)); if (!can.length || Math.random() < 0.25) break;
-        Perks.buy(me, can[Math.floor(Math.random() * can.length)].id);
-      }
-      const n = Object.values(me.perks).reduce((a, b) => a + b, 0); rows[r][rows[r].length - 1].n = n; if (n === total && !done) done = r + 1;
+const DT = 1 / 30, MOST = 150, total = Perks.LIST.reduce((a, p) => a + p.cost.length, 0);
+const q = (a, p) => a.length ? a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)] : NaN, three = (a, f) => [.1, .5, .9].map(p => { const v = q(a, p); return Number.isFinite(v) ? (f ? f(v) : v) : 'never'; }).join(' / ');
+
+function career(name, seed, grade) {
+  const me = Perks.fresh(), last = Perks.DESKS.length - 1, log = []; let d = 1, mins = 0, done = 0; if (grade) { me.grade = grade; for (const p of Perks.LIST) me.perks[p.id] = p.cost.length; }
+  for (let n = 1; n <= MOST && !done; n++) {
+    const from = Perks.place(me, d), s = Sim.create(seed * 1000 + n, me, d, from), bot = bots[name]();
+    let part = from.at ? from.at / s.len * 2 : 0, t0 = 0, met = Sim.strength(s), power = Sim.bare(s), wave = s.wave;
+    const note = won => { log.push({ d, part, won, first: !from.aid, aid: from.aid, mins: (s.t - t0) / 60, met, power, wave, left: Sim.strength(s) }); };
+    while (!s.over && !s.won && s.t < 1500) {
+      s.tx = bot(s); Sim.step(s, DT);
+      if (s.ev.some(e => e.k === 'bookmark' || e.k === 'endIn')) { if (s.save && s.save.at > (from.at || 0)) { note(true); part++; from.aid = 0; } Perks.mark(me, d, s.save); t0 = s.t; met = Sim.strength(s); power = Sim.bare(s); wave = s.wave; }
     }
-    for (let d = 1; d <= last; d++) if (cleared[d].length <= c) cleared[d][c] = Infinity;
-    full.push(done || Infinity);
+    note(s.won); mins += s.t / 60; Perks.bank(me, Sim.haul(s)); s.picked.forEach(k => Perks.find(me, k));
+    if (s.won) { Perks.clear(me, d, Sim.strength(s), Sim.pack(s)); log.push({ d, cleared: n, mins, left: Sim.strength(s), kit: Sim.pack(s) }); if (d < last) d++; else done = n; }
+    else Perks.fall(me, d);
+    for (;;) {                                     // spends as most people would: usually whatever it can afford, now and then saving up
+      const can = Perks.LIST.filter(p => Perks.canBuy(me, p.id)); if (!can.length || Math.random() < 0.25) break;
+      Perks.buy(me, can[Math.floor(Math.random() * can.length)].id);
+    }
   }
-  console.log(`${name}: the run on which each thing happened, for a quick, typical and slow career`);
-  for (let d = 1; d <= last; d++) console.log(`  desk ${d} cleared:    ${three(cleared[d])}`);
-  console.log(`  every perk owned:  ${three(full)}`);
-  console.log('  run    desk   metres (10th / typical / 90th)   minutes   won   brass   perk levels');
-  for (let r = 0; r < RUNS; r += r < 5 ? 1 : 5) {
-    const w = [].concat(...rows.slice(r, Math.min(RUNS, r + (r < 5 ? 1 : 5)))), g = k => w.map(x => x[k]);
-    console.log(String(r + 1).padStart(5), (g('at').reduce((a, b) => a + b, 0) / w.length).toFixed(1).padStart(7), '  ', [.1, .5, .9].map(p => q(g('far'), p).toFixed(1).padStart(5)).join(' / '), ' '.repeat(10), q(g('mins'), .5).toFixed(1).padStart(5), (Math.round(100 * g('won').filter(Boolean).length / w.length) + '%').padStart(6), String(q(g('got'), .5)).padStart(7), `${q(g('n'), .5)} of ${total}`.padStart(12));
+  return { log, done, mins, perks: Object.values(me.perks).reduce((a, b) => a + b, 0) };
+}
+module.exports = { career, q, three };
+
+if (require.main === module) for (const name of (process.argv[3] || 'human,judge').split(',')) {
+  const N = +(process.argv[2] || 20), runs = Array.from({ length: N }, (_, i) => career(name, i + 1, +process.argv[4] || 0)), log = [].concat(...runs.map(r => r.log));
+  console.log(`\n${name}, ${N} careers                    first try   tries (quick / typical / slow)   minutes each   squad on arrival   power / expected   wave`);
+  for (let d = 1; d < Perks.DESKS.length; d++) {
+    ['0 to 10 m', '10 to 20 m', 'the boss'].forEach((label, part) => {
+      const at = log.filter(l => l.d === d && l.part === part && !l.cleared), tries = runs.map(r => { const a = r.log.filter(l => l.d === d && l.part === part && !l.cleared), w = a.findIndex(l => l.won); return w < 0 ? (a.length ? Infinity : NaN) : w + 1; }).filter(x => x === x);
+      const first = runs.map(r => r.log.find(l => l.d === d && l.part === part && !l.cleared)).filter(Boolean);
+      console.log(`  ${(part ? '' : Perks.DESKS[d]).padEnd(18)} ${label.padEnd(12)} ${String(Math.round(100 * first.filter(l => l.won).length / Math.max(1, first.length)) + '%').padStart(8)}   ${three(tries).padStart(20)}   ${q(at.map(l => l.mins), .5).toFixed(1).padStart(16)}   ${three(first.map(l => l.met)).padStart(18)}   ${(q(first.map(l => l.power), .5).toFixed(0) + ' / ' + Sim.TUNE.power(q(first.map(l => l.wave), .5) || 1).toFixed(0)).padStart(16)}   ${q(first.map(l => l.wave), .5)}`);
+    });
+    const c = runs.map(r => (r.log.find(l => l.d === d && l.cleared) || {}).cleared || Infinity), m = runs.map(r => (r.log.find(l => l.d === d && l.cleared) || {}).mins || Infinity);
+    console.log(`  ${''.padEnd(18)} cleared on try ${three(c)}, after ${three(m, v => v.toFixed(0))} minutes`);
   }
+  console.log(`  perk levels owned by the end: ${three(runs.map(r => r.perks))} of ${total}`);
 }

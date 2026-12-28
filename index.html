@@ -58,7 +58,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 body:not([data-mode=play]) #tags,body:not([data-mode=play]) #kit,body:not([data-mode=play]) #hud,body:not([data-mode=play]) #hint,body:not([data-mode=play]) #field,body:not([data-mode=play]) #offer{display:none}
 body[data-mode=paused] #hud,body[data-mode=paused] #kit{display:flex}
 #hud{position:fixed;inset:0 0 auto;padding:calc(12px + var(--t)) max(12px,var(--r)) 0 max(12px,var(--l));display:flex;align-items:flex-start;gap:10px;pointer-events:none}
-#dist{position:relative;font-size:17px;margin-top:7px;text-transform:none}#dist::before,#dist::after{content:"";position:absolute;left:0;bottom:-6px;height:5px;width:100%;background:#1f1b16;opacity:.32}#dist::after{width:calc(var(--p)*100%);background:var(--red);opacity:1}#dist.endless::before,#dist.endless::after{display:none}
+#dist{position:relative;font-size:17px;margin-top:7px;text-transform:none}#dist::before{-webkit-mask:linear-gradient(90deg,#000 calc(50% - 1.5px),transparent 0 calc(50% + 1.5px),#000 0);mask:linear-gradient(90deg,#000 calc(50% - 1.5px),transparent 0 calc(50% + 1.5px),#000 0)}#dist::before,#dist::after{content:"";position:absolute;left:0;bottom:-6px;height:5px;width:100%;background:#1f1b16;opacity:.32}#dist::after{width:calc(var(--p)*100%);background:var(--red);opacity:1}#dist.endless::before,#dist.endless::after{display:none}
 #purse{display:flex;align-items:center;gap:5px;margin:8px 0 0 2px;font:700 18px/1 var(--type);color:var(--on);text-shadow:0 0 3px rgba(var(--halo),.85),0 0 1px rgb(var(--halo))}#purse .coin{width:20px;height:20px}#purse.up{animation:up .4s}
 #boss{flex:1;display:flex;flex-direction:column;gap:5px;max-width:420px;margin:7px auto 0}
 #boss div{height:12px;border-radius:2px;background:rgba(51,36,26,.3);overflow:hidden}
@@ -133,7 +133,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg;font-size:min(16px,4.15vw)}
     <p class="slip">Toy soldiers v. the desk drawer</p>
   </div>
   <div>
-    <div class="pick" id="pick"><button class="knob" id="pick-back" aria-label="Previous desk"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p aria-live="polite"><b id="pick-name"></b><span id="pick-note"></span></p><button class="knob" id="pick-next" aria-label="Next desk"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div class="pick" id="pick"><button class="knob" id="pick-back" aria-label="Previous desk"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p aria-live="polite"><b id="pick-name"></b><span id="pick-note"></span><button class="link" id="pick-again" hidden></button></p><button class="knob" id="pick-next" aria-label="Next desk"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div class="notes"><button class="sticky" id="go">March</button><button class="sticky blue to-perks">Perks</button></div>
     <p class="slip how"><span class="touch">Drag to steer.</span><span class="mouse">Steer with the mouse or arrow keys.</span> They shoot.</p>
     <p id="back-pay"></p>
@@ -161,12 +161,13 @@ h1 + .slip{margin-top:14px;rotate:-.7deg;font-size:min(16px,4.15vw)}
 #chart .boss rect{fill:var(--red);opacity:.16}#chart .boss path{stroke:var(--red);stroke-width:1.6;stroke-dasharray:4 3}#chart .boss text{fill:var(--red);text-anchor:middle}
 #chart .loot circle{fill:var(--note);stroke:var(--ink);stroke-width:1.4}
 .key{font-size:14px;color:var(--soft);margin-top:6px}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--note);border:1.5px solid var(--ink);margin-right:5px}
-.folder .home{display:block;margin:8px auto -14px}.folder .notes{margin-top:14px}.folder .sticky{width:158px;height:96px;font-size:36px}.folder .sticky.blue{width:116px;height:80px;font-size:25px}
+.folder .sticky.long{font-size:29px}#end-next{font-size:16px;line-height:1.35;margin:9px 0 2px;padding:7px 11px 6px;background:#fff0a6;border-left:4px solid #e3a72c;text-wrap:pretty}#end-next:empty{display:none}#chart .book{fill:#c5283a}#pick-again{display:block;margin:2px auto -8px;min-height:36px;font-size:15px;text-shadow:none}#pick-again[hidden]{display:none}.folder .home{display:block;margin:8px auto -14px}.folder .notes{margin-top:14px}.folder .sticky{width:158px;height:96px;font-size:36px}.folder .sticky.blue{width:116px;height:80px;font-size:25px}
 #end-brass{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:15px;color:var(--soft);margin:2px 0 10px}#end-brass b{font-size:22px;color:var(--ink)}#end-brass .coin{width:21px;height:21px;margin-right:6px;vertical-align:-.13em}#end-new{font-size:15px;font-weight:700;margin:-4px 0 10px}#end-new:empty{display:none}
 #over{touch-action:pan-y}#paused p{font-size:18px;padding:18px 26px}#paused .sticky{margin:18px auto 0;display:block}#quit{display:block;margin:26px auto 0;min-height:44px}
 @media(min-aspect-ratio:1/1){.folder{width:min(780px,100%)}.folder .notes{position:absolute;right:28px;top:66px;margin:0}#cleared{right:auto;left:min(290px,37%);top:68px;font-size:31px;border-width:4px}}
-@media(max-height:700px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}#end-brass{margin-bottom:6px}.folder .notes{margin-top:8px}.folder .sticky{height:78px;font-size:30px}.folder .sticky.blue{height:68px;font-size:22px}#cleared{top:35px}}
-@media(max-height:700px) and (max-aspect-ratio:1/1){.folder .notes{position:sticky;bottom:8px;z-index:2}}
+@media(max-height:700px){.folder{padding-block:14px 16px}#end-dist{font-size:54px;margin-top:4px}.stats{margin:8px 0 6px}#end-brass{margin-bottom:6px}.folder .notes{margin-top:8px}.folder .sticky{height:78px;font-size:30px}.folder .sticky.blue{height:68px;font-size:22px}.folder .sticky.long{font-size:27px}#cleared{top:35px}}
+@media(min-aspect-ratio:1/1) and (max-height:700px){.folder .notes{top:40px}}
+@media(max-aspect-ratio:1/1){.folder .notes{position:sticky;bottom:8px;z-index:2}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}#toast .tape{animation:none}}
 </style>
 <section id="over">
@@ -176,6 +177,7 @@ h1 + .slip{margin-top:14px;rotate:-.7deg;font-size:min(16px,4.15vw)}
     <p id="cleared" hidden>Cleared</p>
     <p id="end-dist">0.00 m</p>
     <p id="end-best"></p>
+    <p id="end-next"></p>
     <p class="stats"><span><b id="end-kills">0</b> enemies dealt with</span><span><b id="end-open">0</b> parcels opened</span></p>
     <p id="end-brass"></p>
     <p id="end-new"></p>
@@ -229,11 +231,12 @@ body[data-mode=perks] #perks{display:block}
 <script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://unpkg.com/three@0.159.0/build/three.min.js"><\/script>')</script>
 <!-- raise v when these change, so phones fetch the new ones straight away -->
-<script src="sim.js?v=5"></script>
-<script src="perks.js?v=5"></script>
-<script src="toys.js?v=5"></script>
-<script src="scene.js?v=5"></script>
-<script src="sound.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="sim.js?v=6"></script>
+<script src="perks.js?v=6"></script>
+<script src="toys.js?v=6"></script>
+<script src="bosses.js?v=6"></script>
+<script src="scene.js?v=6"></script>
+<script src="sound.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>
